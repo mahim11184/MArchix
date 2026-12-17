@@ -16,3 +16,5 @@ GitHub Actions builds a debug APK on every push to main. Download the **MArchix-
 Build workflow now installs Android SDK platform 35 explicitly.
 
 Build pipeline updated to use the runner-provided Android SDK.
+
+CI now uses the preinstalled Android SDK on GitHub runners.
