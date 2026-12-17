@@ -12,3 +12,5 @@ Lightweight native Android file manager built with Kotlin.
 - Minimal dependencies.
 
 GitHub Actions builds a debug APK on every push to main. Download the **MArchix-debug-apk** artifact from the workflow run.
+
+Build workflow now installs Android SDK platform 35 explicitly.
