@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var selectionLabel: TextView
     private lateinit var androidFolderPickerLauncher: ActivityResultLauncher<Intent>
     private var pendingAndroidFolderKey: String? = null
+    private var viewerOpen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -666,6 +667,7 @@ class MainActivity : ComponentActivity() {
     private fun showHome() { stack.clear(); render() }
     @Deprecated("Back navigation")
     override fun onBackPressed() {
+        if (viewerOpen) { viewerOpen = false; render(); return }
         if (selected.isNotEmpty()) { selected.clear(); renderItems() }
         else if (query.isNotEmpty()) { query = ""; search.setText(""); }
         else if (stack.size > 1) { stack.removeAt(stack.lastIndex); render() }
@@ -822,11 +824,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun fileMenu(file: DocumentFile) {
-        val actions = mutableListOf("Open", "Select", "Rename", "Copy", "Cut", "Delete", "Share", "Details")
-        if (file.name?.endsWith(".zip", true) == true) actions.add(6, "Extract here")
+        val actions = mutableListOf("Open")
+        if (!file.isDirectory) actions.add("Open with")
+        actions.addAll(listOf("Select", "Rename", "Copy", "Cut", "Delete", "Share", "Details"))
+        if (!file.isDirectory && file.name?.endsWith(".zip", true) == true) actions.add("Extract here")
         AlertDialog.Builder(this).setTitle(file.name).setItems(actions.toTypedArray()) { _, which ->
             when (actions[which]) {
                 "Open" -> if (file.isDirectory) { stack.add(file); render() } else openFile(file)
+                "Open with" -> openWithExternalApp(file)
                 "Select" -> toggleSelection(file)
                 "Rename" -> rename(file)
                 "Copy" -> { clipboard = listOf(file); cutMode = false; toast("Copied. Navigate to a folder and tap Paste.") }
@@ -949,90 +954,83 @@ class MainActivity : ComponentActivity() {
 
     private fun previewText(file: DocumentFile) {
         try {
-            val content = openInput(file)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                ?: throw Exception("Cannot read this file")
+            val content = openInput(file)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: throw Exception("Cannot read this file")
+            viewerOpen = true
+            val rootView = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(248, 251, 255)) }
+            val toolbar = row().apply { setPadding(dp(8), dp(6), dp(8), dp(6)); setBackgroundColor(Color.rgb(211, 231, 244)) }
+            toolbar.addView(iconButton("back") { viewerOpen = false; render() })
+            toolbar.addView(text(file.name ?: "Text editor", 17f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
             val editor = EditText(this).apply {
-                setText(content)
-                textSize = 13f
-                setTextColor(ink)
-                setPadding(dp(16), dp(12), dp(16), dp(12))
-                typeface = android.graphics.Typeface.MONOSPACE
-                gravity = Gravity.TOP or Gravity.START
-                minLines = 12
-                setHorizontallyScrolling(false)
-                inputType = android.text.InputType.TYPE_CLASS_TEXT or
-                    android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                    android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                setText(content); textSize = 14f; setTextColor(ink); setPadding(dp(16), dp(14), dp(16), dp(20))
+                typeface = Typeface.MONOSPACE; gravity = Gravity.TOP or Gravity.START; setHorizontallyScrolling(false)
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                setBackgroundColor(Color.TRANSPARENT)
             }
-            val scroll = ScrollView(this).apply { addView(editor) }
-            val dialog = AlertDialog.Builder(this).setTitle(file.name ?: "Text file")
-                .setView(scroll)
-                .setPositiveButton("Save", null)
-                .setNegativeButton("Close", null)
-                .setNeutralButton("Share") { _, _ -> share(file) }
-                .create()
-            dialog.setOnShowListener {
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                    try {
-                        val output = if (file.uri.scheme == "file") {
-                            FileOutputStream(File(file.uri.path!!), false)
-                        } else {
-                            contentResolver.openOutputStream(file.uri, "wt")
-                        } ?: throw Exception("No write access")
-                        output.bufferedWriter(Charsets.UTF_8).use { it.write(editor.text.toString()) }
-                        toast("Saved changes")
-                        dialog.dismiss()
-                    } catch (e: Exception) {
-                        toast("Save failed: ${e.message}")
-                    }
-                }
-            }
-            dialog.show()
-            dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        } catch (e: Exception) { toast("Cannot open text file: ${e.message}") }
+            toolbar.addView(button("Save") {
+                try {
+                    val output = if (file.uri.scheme == "file") FileOutputStream(File(file.uri.path!!), false) else contentResolver.openOutputStream(file.uri, "wt")
+                    (output ?: throw Exception("No write access")).bufferedWriter(Charsets.UTF_8).use { it.write(editor.text.toString()) }
+                    toast("Saved changes")
+                } catch (e: Exception) { toast("Save failed: ${e.message}") }
+            })
+            rootView.addView(toolbar)
+            rootView.addView(ScrollView(this).apply { addView(editor) }, LinearLayout.LayoutParams(-1, 0, 1f))
+            val actions = row().apply { setPadding(dp(8), dp(5), dp(8), dp(5)); setBackgroundColor(Color.WHITE) }
+            actions.addView(button("Open with") { openWithExternalApp(file) }, LinearLayout.LayoutParams(0, -2, 1f))
+            actions.addView(button("Share") { share(file) }, LinearLayout.LayoutParams(0, -2, 1f))
+            actions.addView(button("Close") { viewerOpen = false; render() }, LinearLayout.LayoutParams(0, -2, 1f))
+            rootView.addView(actions)
+            setContentView(rootView)
+            window.statusBarColor = Color.rgb(211, 231, 244); window.navigationBarColor = Color.WHITE
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        } catch (e: Exception) { viewerOpen = false; toast("Cannot open text file: ${e.message}") }
     }
 
     private fun previewImage(file: DocumentFile) {
         try {
-            val bitmap = openInput(file)?.use { BitmapFactory.decodeStream(it) }
-                ?: throw Exception("Unsupported or damaged image")
-            val image = ImageView(this).apply {
-                setImageBitmap(bitmap); adjustViewBounds = true
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setBackgroundColor(Color.BLACK)
-                setPadding(dp(4), dp(4), dp(4), dp(4))
-            }
-            val dialog = AlertDialog.Builder(this).setTitle(file.name ?: "Image")
-                .setView(image).setPositiveButton("Close", null)
-                .setNeutralButton("Share") { _, _ -> share(file) }.create()
-            dialog.window?.setBackgroundDrawableResource(android.R.color.black)
-            dialog.show()
-            dialog.window?.setLayout(
-                (resources.displayMetrics.widthPixels * 0.94f).toInt(),
-                (resources.displayMetrics.heightPixels * 0.78f).toInt()
-            )
-        } catch (e: Exception) { toast("Cannot display image: ${e.message}") }
+            val bitmap = openInput(file)?.use { BitmapFactory.decodeStream(it) } ?: throw Exception("Unsupported or damaged image")
+            viewerOpen = true
+            val rootView = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+            val toolbar = row().apply { setPadding(dp(8), dp(6), dp(8), dp(6)); setBackgroundColor(Color.rgb(211, 231, 244)) }
+            toolbar.addView(iconButton("back") { viewerOpen = false; render() })
+            toolbar.addView(text(file.name ?: "Image viewer", 17f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+            toolbar.addView(button("Open with") { openWithExternalApp(file) })
+            rootView.addView(toolbar)
+            val image = ImageView(this).apply { setImageBitmap(bitmap); scaleType = ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true; setBackgroundColor(Color.BLACK) }
+            rootView.addView(image, LinearLayout.LayoutParams(-1, 0, 1f))
+            val actions = row().apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(5), dp(8), dp(5)); setBackgroundColor(Color.rgb(18, 27, 39)) }
+            actions.addView(button("Share") { share(file) }.apply { setTextColor(Color.WHITE) })
+            actions.addView(button("Close") { viewerOpen = false; render() }.apply { setTextColor(Color.WHITE) })
+            rootView.addView(actions)
+            setContentView(rootView)
+            window.statusBarColor = Color.BLACK; window.navigationBarColor = Color.BLACK; window.decorView.systemUiVisibility = 0
+        } catch (e: Exception) { viewerOpen = false; toast("Cannot display image: ${e.message}") }
     }
 
     private fun browseZip(file: DocumentFile) {
         try {
-            val names = mutableListOf<String>()
+            val archiveRoot = File(cacheDir, "archive_" + System.currentTimeMillis())
+            if (!archiveRoot.mkdirs()) throw Exception("Cannot create temporary archive folder")
+            val canonicalRoot = archiveRoot.canonicalFile
             ZipInputStream(BufferedInputStream(openInput(file) ?: throw Exception("Cannot read archive"))).use { zip ->
                 var entry = zip.nextEntry
                 while (entry != null) {
-                    names.add((if (entry.isDirectory) "📁  " else "📄  ") + entry.name)
+                    val clean = entry.name.replace(String(charArrayOf(92)), "/")
+                    val parts = clean.split("/").filter { it.isNotBlank() && it != "." }
+                    if (parts.isNotEmpty() && parts.none { it == ".." }) {
+                        val target = File(canonicalRoot, parts.joinToString(File.separator)).canonicalFile
+                        if (target.path.startsWith(canonicalRoot.path + File.separator)) {
+                            if (entry.isDirectory || clean.endsWith("/")) target.mkdirs()
+                            else { target.parentFile?.mkdirs(); FileOutputStream(target, false).use { output -> zip.copyTo(output) } }
+                        }
+                    }
                     zip.closeEntry(); entry = zip.nextEntry
                 }
             }
-            val listing = if (names.isEmpty()) "This archive is empty." else names.joinToString("\\n")
-            AlertDialog.Builder(this).setTitle(file.name ?: "ZIP archive")
-                .setMessage(listing)
-                .setPositiveButton("Close", null)
-                .setNeutralButton("Extract here") { _, _ -> extractZip(file, current() ?: return@setNeutralButton) }
-                .show()
-        } catch (e: Exception) { toast("Cannot read ZIP: ${e.message}") }
+            stack.add(DocumentFile.fromFile(archiveRoot)); query = ""; render(); toast("Opened archive as a folder")
+        } catch (e: Exception) { toast("Cannot open ZIP: ${e.message}") }
     }
-
     private fun openWithExternalApp(file: DocumentFile) {
         try {
             // Stage SAF and shared-storage files in the app cache so external apps,
