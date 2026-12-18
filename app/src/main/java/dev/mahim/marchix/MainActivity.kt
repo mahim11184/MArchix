@@ -154,6 +154,13 @@ class MainActivity : Activity() {
         page.addView(text("QUICK ACCESS",11f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) })
         val downloads = homeShortcut("download","Downloads",Color.rgb(74,157,218)) { openHomeFolder("Download") }
         page.addView(downloads,LinearLayout.LayoutParams(dp(112),dp(120)).apply { setMargins(dp(14),0,0,0) })
+        page.addView(text("ANDROID FOLDERS",11f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) })
+        val androidFolders = row().apply { gravity=Gravity.TOP; setPadding(dp(10),0,dp(10),0) }
+        androidFolders.addView(homeShortcut("folder","Data",Color.rgb(75,151,211)) { openAndroidPrivateFolder("data") },
+            LinearLayout.LayoutParams(0,dp(116),1f).apply { setMargins(dp(4),0,dp(5),0) })
+        androidFolders.addView(homeShortcut("folder","OBB",Color.rgb(75,151,211)) { openAndroidPrivateFolder("obb") },
+            LinearLayout.LayoutParams(0,dp(116),1f).apply { setMargins(dp(5),0,dp(4),0) })
+        page.addView(androidFolders)
         page.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
         frame.addView(page,FrameLayout.LayoutParams(-1,-1))
         setContentView(frame)
@@ -301,6 +308,44 @@ class MainActivity : Activity() {
         stack.add(folder)
         query = ""
         render()
+    }
+
+    private fun openAndroidPrivateFolder(folderName: String) {
+        if (!hasAllFilesAccess()) {
+            toast("Allow All files access first")
+            requestAllFilesAccess()
+            return
+        }
+        val storage = Environment.getExternalStorageDirectory()
+        val androidDir = File(storage, "Android")
+        val target = File(androidDir, folderName)
+        if (!target.exists() || !target.isDirectory) {
+            toast("Android/$folderName is not available on this device")
+            return
+        }
+        try {
+            val storageRoot = DocumentFile.fromFile(storage)
+            val androidFolder = DocumentFile.fromFile(androidDir)
+            val targetFolder = DocumentFile.fromFile(target)
+            if (!androidFolder.exists() || !targetFolder.exists()) {
+                toast("Android/$folderName could not be opened")
+                return
+            }
+            root = storageRoot
+            stack.clear()
+            stack.add(storageRoot)
+            stack.add(androidFolder)
+            stack.add(targetFolder)
+            query = ""
+            render()
+            if (target.listFiles().isEmpty() && !target.canRead()) {
+                toast("Android restricts access to this folder on this device")
+            }
+        } catch (_: SecurityException) {
+            toast("Android restricts access to Android/$folderName on this device")
+        } catch (_: Exception) {
+            toast("Could not open Android/$folderName")
+        }
     }
 
     private fun currentRootFolder(name: String): DocumentFile? = try {
