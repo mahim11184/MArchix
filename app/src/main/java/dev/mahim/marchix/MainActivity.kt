@@ -143,11 +143,12 @@ class MainActivity : Activity() {
         page.addView(text("STORAGE",11f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) })
         val drives = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(14),0,dp(14),0) }
         drives.addView(storageTile("Main storage",Environment.getExternalStorageDirectory(),false) {
-            if (root == null) requestAllFilesAccess() else { stack.clear(); stack.add(root!!); render() }
+            if (hasAllFilesAccess()) useAllFilesRoot() else if (root == null) requestAllFilesAccess()
+            stack.clear(); root?.let { stack.add(it) }; render()
         })
         removableStorageRoots().forEachIndexed { index, drive ->
             val label = if (index == 0) "SD card" else "USB drive"
-            drives.addView(storageTile(label,drive,true) { openStorageVolume(drive) })
+            drives.addView(storageTile(label,drive,true) { openStorageVolume(drive) },LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(10) })
         }
         page.addView(drives)
         page.addView(text("QUICK ACCESS",11f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) })
