@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.BitmapFactory
+import android.view.WindowManager
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -22,6 +24,8 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.util.Locale
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -352,8 +356,8 @@ class MainActivity : Activity() {
             return true
         }
         val target = destination.createFile(source.type ?: "application/octet-stream", name) ?: return false
-        contentResolver.openInputStream(source.uri).use { input ->
-            contentResolver.openOutputStream(target.uri).use { output ->
+        openInput(source).use { input ->
+            openOutput(target).use { output ->
                 if (input == null || output == null) return false
                 input.copyTo(output)
             }
@@ -392,13 +396,112 @@ class MainActivity : Activity() {
         val message = "Name: ${file.name}\nType: ${file.type ?: "Folder"}\nSize: ${sizeText(file.length())}\nModified: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(file.lastModified()))}\nLocation: ${file.uri}"
         AlertDialog.Builder(this).setTitle("Details").setMessage(message).setPositiveButton("OK", null).show()
     }
+    private fun openInput(file: DocumentFile): java.io.InputStream? =
+        if (file.uri.scheme == "file") FileInputStream(File(file.uri.path!!))
+        else openInput(file)
+
+    private fun openOutput(file: DocumentFile): java.io.OutputStream? =
+        if (file.uri.scheme == "file") FileOutputStream(File(file.uri.path!!))
+        else contentResolver.openOutputStream(file.uri)
+
+    private fun extension(file: DocumentFile): String =
+        (file.name ?: "").substringAfterLast('.', "").lowercase(Locale.ROOT)
+
     private fun openFile(file: DocumentFile) {
+        when (extension(file)) {
+            "txt", "md", "log", "json", "xml", "csv", "html", "htm", "kt", "java", "js", "css", "yaml", "yml", "ini", "conf", "sh", "py" -> previewText(file)
+            "png", "jpg", "jpeg", "webp", "gif", "bmp" -> previewImage(file)
+            "zip" -> browseZip(file)
+            else -> openWithExternalApp(file)
+        }
+    }
+
+    private fun previewText(file: DocumentFile) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(file.uri, file.type ?: "*/*")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            })
-        } catch (_: Exception) { toast("No installed app can open this file") }
+            val content = openInput(file)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: throw Exception("Cannot read this file")
+            val body = TextView(this).apply {
+                text = content; textSize = 13f; setTextColor(ink)
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                setTextIsSelectable(true); typeface = android.graphics.Typeface.MONOSPACE
+            }
+            val scroll = ScrollView(this).apply { addView(body) }
+            AlertDialog.Builder(this).setTitle(file.name ?: "Text file")
+                .setView(scroll).setPositiveButton("Close", null)
+                .setNeutralButton("Share") { _, _ -> share(file) }.show()
+        } catch (e: Exception) { toast("Cannot preview text: ${e.message}") }
+    }
+
+    private fun previewImage(file: DocumentFile) {
+        try {
+            val bitmap = openInput(file)?.use { BitmapFactory.decodeStream(it) }
+                ?: throw Exception("Unsupported or damaged image")
+            val image = ImageView(this).apply {
+                setImageBitmap(bitmap); adjustViewBounds = true
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setBackgroundColor(Color.BLACK)
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+            }
+            val dialog = AlertDialog.Builder(this).setTitle(file.name ?: "Image")
+                .setView(image).setPositiveButton("Close", null)
+                .setNeutralButton("Share") { _, _ -> share(file) }.create()
+            dialog.window?.setBackgroundDrawableResource(android.R.color.black)
+            dialog.show()
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels * 0.94f).toInt(),
+                (resources.displayMetrics.heightPixels * 0.78f).toInt()
+            )
+        } catch (e: Exception) { toast("Cannot display image: ${e.message}") }
+    }
+
+    private fun browseZip(file: DocumentFile) {
+        try {
+            val names = mutableListOf<String>()
+            ZipInputStream(BufferedInputStream(openInput(file) ?: throw Exception("Cannot read archive"))).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    names.add((if (entry.isDirectory) "📁  " else "📄  ") + entry.name)
+                    zip.closeEntry(); entry = zip.nextEntry
+                }
+            }
+            val listing = if (names.isEmpty()) "This archive is empty." else names.joinToString("\\n")
+            AlertDialog.Builder(this).setTitle(file.name ?: "ZIP archive")
+                .setMessage(listing)
+                .setPositiveButton("Close", null)
+                .setNeutralButton("Extract here") { _, _ -> extractZip(file, current() ?: return@setNeutralButton) }
+                .show()
+        } catch (e: Exception) { toast("Cannot read ZIP: ${e.message}") }
+    }
+
+    private fun openWithExternalApp(file: DocumentFile) {
+        try {
+            if (file.uri.scheme == "file") {
+                val path = file.uri.path ?: throw Exception("Missing file path")
+                val contentUri = androidx.core.content.FileProvider.getUriForFile(
+                    this, "$packageName.fileprovider", File(path)
+                )
+                startActivity(Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(contentUri, file.type ?: mimeForExtension(extension(file)))
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                })
+            } else {
+                startActivity(Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(file.uri, file.type ?: mimeForExtension(extension(file)))
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                })
+            }
+        } catch (_: Exception) { toast("No compatible app found for this file type") }
+    }
+
+    private fun mimeForExtension(ext: String): String = when (ext) {
+        "pdf" -> "application/pdf"
+        "apk" -> "application/vnd.android.package-archive"
+        "mp3" -> "audio/mpeg"
+        "mp4" -> "video/mp4"
+        "mkv" -> "video/x-matroska"
+        "doc" -> "application/msword"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        else -> "*/*"
     }
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
@@ -411,7 +514,7 @@ class MainActivity : Activity() {
             val target = parent.createFile("application/zip", uniqueName(parent, name))
             if (target == null) { toast("Could not create archive"); return@askName }
             try {
-                contentResolver.openOutputStream(target.uri).use { stream ->
+                openOutput(target).use { stream ->
                     if (stream == null) throw Exception("No output stream")
                     ZipOutputStream(BufferedOutputStream(stream)).use { zip ->
                         files.forEach { addToZip(zip, it, it.name ?: "Item", target.uri) }
@@ -435,7 +538,7 @@ class MainActivity : Activity() {
     }
     private fun extractZip(archive: DocumentFile, destination: DocumentFile) {
         try {
-            contentResolver.openInputStream(archive.uri).use { raw ->
+            openInput(archive).use { raw ->
                 if (raw == null) throw Exception("Cannot read archive")
                 ZipInputStream(BufferedInputStream(raw)).use { zip ->
                     var entry = zip.nextEntry
@@ -449,7 +552,7 @@ class MainActivity : Activity() {
                             if (entry.isDirectory || clean.endsWith("/")) parent.createDirectory(leaf)
                             else {
                                 val outFile = parent.createFile("application/octet-stream", uniqueName(parent, leaf))
-                                if (outFile != null) contentResolver.openOutputStream(outFile.uri).use { out -> if (out != null) zip.copyTo(out) }
+                                if (outFile != null) openOutput(outFile).use { out -> if (out != null) zip.copyTo(out) }
                             }
                         }
                         zip.closeEntry(); entry = zip.nextEntry
