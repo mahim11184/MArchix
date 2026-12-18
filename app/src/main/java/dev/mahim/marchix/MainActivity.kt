@@ -133,7 +133,7 @@ class MainActivity : Activity() {
             }
         }
         val top = row()
-        top.addView(ImageView(this).apply { setImageResource(R.drawable.ic_launcher_bitmap); scaleType=ImageView.ScaleType.FIT_CENTER },LinearLayout.LayoutParams(dp(40),dp(40)).apply { setMargins(0,0,dp(10),0) })
+        top.addView(ImageView(this).apply { setImageResource(R.drawable.icon); scaleType=ImageView.ScaleType.FIT_CENTER },LinearLayout.LayoutParams(dp(40),dp(40)).apply { setMargins(0,0,dp(10),0) })
         top.addView(text("MArchix",25f,Color.WHITE,true),LinearLayout.LayoutParams(0,-2,1f))
         top.addView(FrameLayout(this).apply { addView(IconView("more",Color.WHITE),FrameLayout.LayoutParams(dp(24),dp(24),Gravity.CENTER)); setPadding(dp(10),dp(10),dp(10),dp(10)); setOnClickListener { mainMenu() } })
         header.addView(top)
@@ -180,11 +180,11 @@ class MainActivity : Activity() {
     private fun storageTile(label: String, volume: File, removable: Boolean, action: () -> Unit): View {
         val card = LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(16),dp(15),dp(16),dp(15))
-            background=rounded(Color.WHITE,Color.rgb(218,232,245),18); elevation=dp(2).toFloat(); isClickable=true; isFocusable=true; setOnClickListener { action() }
+            background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(246,252,255),Color.rgb(222,241,253))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(1),Color.argb(220,255,255,255)) }; elevation=dp(3).toFloat(); isClickable=true; isFocusable=true; setOnClickListener { action() }
         }
         val icon = FrameLayout(this).apply {
-            background=rounded(Color.rgb(220,240,253),16)
-            addView(IconView(if(removable) "drive" else "storage",accent),FrameLayout.LayoutParams(dp(30),dp(30),Gravity.CENTER))
+            background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(211,239,255),Color.rgb(235,248,255))).apply { cornerRadius=dp(16).toFloat(); setStroke(dp(1),Color.WHITE) }
+            addView(ImageView(this@MainActivity).apply { setImageResource(if(removable) R.drawable.ic_removable_drive else R.drawable.ic_storage); scaleType=ImageView.ScaleType.FIT_CENTER },FrameLayout.LayoutParams(dp(34),dp(34),Gravity.CENTER))
         }
         card.addView(icon,LinearLayout.LayoutParams(dp(58),dp(58)).apply { setMargins(0,0,dp(14),0) })
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
@@ -213,13 +213,13 @@ class MainActivity : Activity() {
         }
         val tile = FrameLayout(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.argb(225,255,255,255), Color.argb(175,242,249,255))).apply {
+                intArrayOf(Color.argb(235,222,244,255), Color.argb(175,184,222,247))).apply {
                 cornerRadius = dp(22).toFloat()
                 setStroke(dp(1), Color.argb(190,255,255,255))
             }
             elevation = dp(3).toFloat()
         }
-        tile.addView(IconView(iconName, Color.WHITE), FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
+        tile.addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_downloads); scaleType=ImageView.ScaleType.FIT_CENTER }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
         item.addView(tile, LinearLayout.LayoutParams(-1, dp(82)).apply {
             setMargins(dp(4), dp(3), dp(4), dp(3))
         })
@@ -561,7 +561,7 @@ class MainActivity : Activity() {
         val panelWidth=minOf(dp(318),(resources.displayMetrics.widthPixels*.86f).toInt())
         overlay.addView(panel,FrameLayout.LayoutParams(panelWidth,-1,Gravity.END))
         val head=row().apply { gravity=Gravity.CENTER_VERTICAL; setPadding(0,0,0,dp(18)) }
-        head.addView(ImageView(this).apply { setImageResource(R.drawable.ic_launcher_bitmap); scaleType=ImageView.ScaleType.FIT_CENTER },
+        head.addView(ImageView(this).apply { setImageResource(R.drawable.icon); scaleType=ImageView.ScaleType.FIT_CENTER },
             LinearLayout.LayoutParams(dp(42),dp(42)).apply { setMargins(0,0,dp(12),0) })
         head.addView(LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
