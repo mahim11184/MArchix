@@ -38,10 +38,12 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class MainActivity : Activity() {
-    private val accent = Color.rgb(0, 126, 189)
-    private val bg = Color.rgb(245, 248, 250)
-    private val ink = Color.rgb(28, 39, 48)
-    private val muted = Color.rgb(105, 119, 130)
+    private val accent = Color.rgb(53, 133, 205)
+    private val bg = Color.rgb(239, 246, 253)
+    private val ink = Color.rgb(28, 48, 72)
+    private val muted = Color.rgb(103, 125, 150)
+    private val paleBlue = Color.rgb(222, 237, 250)
+    private val glass = Color.argb(205, 255, 255, 255)
     private val prefs by lazy { getSharedPreferences("marchix", MODE_PRIVATE) }
     private var root: DocumentFile? = null
     private val stack = mutableListOf<DocumentFile>()
@@ -120,19 +122,22 @@ class MainActivity : Activity() {
     }
 
     private fun renderHome() {
-        val cyan = Color.rgb(48, 180, 205)
+        val cyan = Color.rgb(105, 174, 225)
         window.statusBarColor = cyan
         window.navigationBarColor = Color.WHITE
         window.decorView.systemUiVisibility = 0
         val frame = FrameLayout(this)
         page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(bg)
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(16), dp(22), dp(22))
-            background = rounded(cyan, Color.TRANSPARENT, 0)
+            setPadding(dp(20), dp(18), dp(20), dp(22))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(82, 158, 218), Color.rgb(124, 190, 231))).apply {
+                cornerRadii = floatArrayOf(0f,0f,0f,0f,dp(28).toFloat(),dp(28).toFloat(),dp(28).toFloat(),dp(28).toFloat())
+            }
         }
         val top = row()
         top.addView(text("MArchix", 25f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
@@ -165,21 +170,21 @@ class MainActivity : Activity() {
         page.addView(shortcutsTitle)
         val grid = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), 0, dp(14), dp(12))
+            setPadding(dp(12), 0, dp(12), dp(12))
         }
         val first = row().apply { gravity = Gravity.TOP }
-        first.addView(homeShortcut("▣", "Main storage", Color.rgb(244, 145, 18)) {
+        first.addView(homeShortcut("storage", "Main storage", Color.rgb(83, 151, 213)) {
             if (root == null) requestAllFilesAccess() else { stack.clear(); root?.let { stack.add(it) }; render() }
         }, LinearLayout.LayoutParams(0, dp(126), 1f))
-        first.addView(homeShortcut("↓", "Downloads", Color.rgb(35, 153, 220)) { openHomeFolder("Download") }, LinearLayout.LayoutParams(0, dp(126), 1f))
-        first.addView(homeShortcut("▦", "Apps", Color.rgb(151, 195, 52)) {
+        first.addView(homeShortcut("download", "Downloads", Color.rgb(74, 157, 218)) { openHomeFolder("Download") }, LinearLayout.LayoutParams(0, dp(126), 1f))
+        first.addView(homeShortcut("apps", "Apps", Color.rgb(104, 164, 208)) {
             try { startActivity(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) } catch (_: Exception) { toast("App settings unavailable") }
         }, LinearLayout.LayoutParams(0, dp(126), 1f))
         grid.addView(first)
         val second = row().apply { gravity = Gravity.TOP }
-        second.addView(homeShortcut("▤", "Images", Color.rgb(40, 174, 160)) { openHomeFolder("Pictures") }, LinearLayout.LayoutParams(0, dp(126), 1f))
-        second.addView(homeShortcut("♫", "Audio", Color.rgb(139, 108, 205)) { openHomeFolder("Music") }, LinearLayout.LayoutParams(0, dp(126), 1f))
-        second.addView(homeShortcut("▣", "Videos", Color.rgb(224, 113, 94)) { openHomeFolder("Movies") }, LinearLayout.LayoutParams(0, dp(126), 1f))
+        second.addView(homeShortcut("image", "Images", Color.rgb(88, 169, 190)) { openHomeFolder("Pictures") }, LinearLayout.LayoutParams(0, dp(126), 1f))
+        second.addView(homeShortcut("audio", "Audio", Color.rgb(127, 151, 207)) { openHomeFolder("Music") }, LinearLayout.LayoutParams(0, dp(126), 1f))
+        second.addView(homeShortcut("video", "Videos", Color.rgb(103, 158, 197)) { openHomeFolder("Movies") }, LinearLayout.LayoutParams(0, dp(126), 1f))
         grid.addView(second)
         page.addView(grid)
         page.addView(text("Browse and manage files", 13f, muted).apply {
@@ -194,7 +199,7 @@ class MainActivity : Activity() {
         loadHomeCategorySizes(imageSize, audioSize, videoSize)
     }
 
-    private fun homeShortcut(symbol: String, label: String, color: Int, action: () -> Unit): View {
+    private fun homeShortcut(iconName: String, label: String, color: Int, action: () -> Unit): View {
         val item = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -202,20 +207,74 @@ class MainActivity : Activity() {
             isClickable = true
             isFocusable = true
         }
-        val circle = TextView(this).apply {
-            text = symbol
-            textSize = 31f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = rounded(color, Color.TRANSPARENT, 100)
+        val tile = FrameLayout(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.argb(225,255,255,255), Color.argb(175,242,249,255))).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.argb(190,255,255,255))
+            }
+            elevation = dp(3).toFloat()
         }
-        item.addView(circle, LinearLayout.LayoutParams(dp(72), dp(72)))
+        tile.addView(IconView(iconName, Color.WHITE), FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
+        item.addView(tile, LinearLayout.LayoutParams(-1, dp(82)).apply {
+            setMargins(dp(4), dp(3), dp(4), dp(3))
+        })
         item.addView(text(label, 13f, ink).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
             maxLines = 2
         })
         return item
+    }
+
+
+    private fun iconKind(file: DocumentFile): String = when (extension(file)) {
+        "png","jpg","jpeg","webp","gif","bmp" -> "image"
+        "mp3","wav","ogg","m4a","flac" -> "audio"
+        "mp4","mkv","webm","avi","mov" -> "video"
+        "zip","rar","7z","tar","gz" -> "archive"
+        "apk" -> "apps"
+        "pdf" -> "pdf"
+        "txt","md","log","json","xml","csv","html","htm","kt","java","js","css" -> "document"
+        else -> "file"
+    }
+
+    private inner class IconView(private val kind: String, private val tint: Int) : View(this@MainActivity) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = tint; style = Paint.Style.STROKE; strokeWidth = dp(2.3).toFloat()
+            strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        }
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val side = minOf(width, height).toFloat()
+            val scale = side / 40f
+            canvas.save()
+            canvas.translate((width-side)/2f, (height-side)/2f)
+            canvas.scale(scale, scale)
+            val fill = Paint(p).apply { style = Paint.Style.FILL }
+            fun line(x1:Float,y1:Float,x2:Float,y2:Float) = canvas.drawLine(x1,y1,x2,y2,p)
+            fun rect(l:Float,t:Float,r:Float,b:Float,rad:Float=3f) = canvas.drawRoundRect(l,t,r,b,rad,rad,p)
+            when(kind) {
+                "folder","storage" -> {
+                    canvas.drawRoundRect(3f,10f,37f,33f,4f,4f,fill)
+                    canvas.drawRoundRect(3f,7f,17f,14f,3f,3f,fill)
+                    p.color = Color.argb(180,255,255,255); line(7f,15f,33f,15f)
+                }
+                "download" -> {
+                    line(20f,4f,20f,25f); line(12f,17f,20f,25f); line(28f,17f,20f,25f)
+                    line(7f,31f,33f,31f); line(7f,31f,7f,35f); line(33f,31f,33f,35f); line(7f,35f,33f,35f)
+                }
+                "apps" -> { rect(8f,4f,32f,36f,5f); line(13f,10f,27f,10f); line(17f,31f,23f,31f) }
+                "image" -> { rect(4f,6f,36f,34f,4f); canvas.drawCircle(14f,15f,3f,p); canvas.drawLine(7f,29f,17f,20f,p); canvas.drawLine(17f,20f,23f,26f,p); canvas.drawLine(23f,26f,29f,18f,p) }
+                "audio" -> { canvas.drawArc(8f,4f,32f,28f,180f,180f,false,p); line(8f,16f,8f,29f); line(32f,16f,32f,29f); line(8f,29f,14f,29f); line(26f,29f,32f,29f); line(20f,9f,20f,27f) }
+                "video" -> { rect(4f,8f,36f,32f,4f); line(15f,14f,15f,26f); line(15f,14f,27f,20f); line(27f,20f,15f,26f) }
+                "archive" -> { rect(5f,8f,35f,34f,3f); line(5f,13f,35f,13f); line(17f,18f,23f,18f); line(17f,23f,23f,23f) }
+                "pdf","document" -> { canvas.drawRoundRect(9f,4f,31f,36f,3f,3f,p); line(14f,15f,26f,15f); line(14f,21f,26f,21f); line(14f,27f,23f,27f) }
+                "selected" -> { line(7f,21f,16f,30f); line(16f,30f,34f,10f) }
+                else -> { canvas.drawRoundRect(9f,4f,31f,36f,3f,3f,p); line(14f,16f,26f,16f); line(14f,22f,26f,22f) }
+            }
+            canvas.restore()
+        }
     }
 
     private fun openHomeFolder(name: String) {
