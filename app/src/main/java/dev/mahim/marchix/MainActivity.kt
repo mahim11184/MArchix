@@ -398,7 +398,7 @@ class MainActivity : Activity() {
     }
     private fun openInput(file: DocumentFile): java.io.InputStream? =
         if (file.uri.scheme == "file") FileInputStream(File(file.uri.path!!))
-        else openInput(file)
+        else contentResolver.openInputStream(file.uri)
 
     private fun openOutput(file: DocumentFile): java.io.OutputStream? =
         if (file.uri.scheme == "file") FileOutputStream(File(file.uri.path!!))
