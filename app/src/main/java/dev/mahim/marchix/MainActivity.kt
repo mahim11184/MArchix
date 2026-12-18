@@ -67,7 +67,7 @@ class MainActivity : Activity() {
         if (hasAllFilesAccess() && root == null) { useAllFilesRoot(); if (::page.isInitialized) render() }
     }
 
-    private fun hasAllFilesAccess(): Boolean = Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
+    private fun hasAllFilesAccess(): Boolean = Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()
 
     private fun useAllFilesRoot() {
         val storage = Environment.getExternalStorageDirectory()
