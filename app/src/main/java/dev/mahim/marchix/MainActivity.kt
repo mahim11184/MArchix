@@ -199,6 +199,14 @@ class MainActivity : Activity() {
         loadHomeCategorySizes(imageSize, audioSize, videoSize)
     }
 
+    private fun iconButton(kind: String, action: () -> Unit): View = FrameLayout(this).apply {
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { action() }
+        addView(IconView(kind, ink), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+        setPadding(dp(10), dp(10), dp(10), dp(10))
+    }
+
     private fun homeShortcut(iconName: String, label: String, color: Int, action: () -> Unit): View {
         val item = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -271,6 +279,11 @@ class MainActivity : Activity() {
                 "archive" -> { rect(5f,8f,35f,34f,3f); line(5f,13f,35f,13f); line(17f,18f,23f,18f); line(17f,23f,23f,23f) }
                 "pdf","document" -> { canvas.drawRoundRect(9f,4f,31f,36f,3f,3f,p); line(14f,15f,26f,15f); line(14f,21f,26f,21f); line(14f,27f,23f,27f) }
                 "selected" -> { line(7f,21f,16f,30f); line(16f,30f,34f,10f) }
+                "back" -> { line(28f,20f,8f,20f); line(8f,20f,18f,10f); line(8f,20f,18f,30f) }
+                "search" -> { canvas.drawCircle(17f,17f,10f,p); line(24f,24f,34f,34f) }
+                "list" -> { for (y in listOf(10f,20f,30f)) { canvas.drawCircle(7f,y,1.5f,fill); line(14f,y,34f,y) } }
+                "grid" -> { for (x in listOf(7f,22f)) for (y in listOf(7f,22f)) canvas.drawRoundRect(x,y,x+11f,y+11f,2f,2f,p) }
+                "more" -> { for (y in listOf(8f,20f,32f)) canvas.drawCircle(20f,y,2.2f,fill) }
                 else -> { canvas.drawRoundRect(9f,4f,31f,36f,3f,3f,p); line(14f,16f,26f,16f); line(14f,22f,26f,22f) }
             }
             canvas.restore()
@@ -367,7 +380,7 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(5), dp(8), dp(5))
             setBackgroundColor(Color.rgb(211, 231, 244))
         }
-        toolbar.addView(button("‹") { goUp() }.apply { textSize = 30f; setTextColor(ink) })
+        toolbar.addView(iconButton("back") { goUp() })
         val titleBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titleBox.addView(text(if (selected.isEmpty()) "${current()?.name ?: "Storage"}" else "${selected.size} selected", 20f, ink))
         titleBox.addView(text(stack.joinToString("  ›  ") { it.name ?: "Storage" }, 11f, muted).apply { maxLines = 1 })
@@ -376,8 +389,8 @@ class MainActivity : Activity() {
             search.visibility = if (search.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             if (search.visibility == View.VISIBLE) search.requestFocus()
         }.apply { textSize = 25f; setTextColor(ink) })
-        toolbar.addView(button(if (gridMode) "☷" else "▦") { gridMode = !gridMode; renderItems() }.apply { setTextColor(ink); textSize = 21f })
-        toolbar.addView(button("⋮") { mainMenu() }.apply { textSize = 24f; setTextColor(ink) })
+        toolbar.addView(iconButton(if (gridMode) "list" else "grid") { gridMode = !gridMode; renderItems() })
+        toolbar.addView(iconButton("more") { mainMenu() })
         page.addView(toolbar)
         search = EditText(this).apply {
             hint = "Search files and folders"
@@ -460,10 +473,11 @@ class MainActivity : Activity() {
                 }
                 setOnLongClickListener { toggleSelection(file); true }
             }
-            val glyph = if (chosen) "✓" else if (file.isDirectory) "📁" else iconFor(file)
-            item.addView(text(glyph, if (file.isDirectory) 29f else 25f, if (chosen) accent else ink).apply {
-                gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(dp(58), dp(52)))
+            val iconName = if (chosen) "selected" else if (file.isDirectory) "folder" else iconKind(file)
+            val iconTint = if (chosen) accent else if (file.isDirectory) Color.rgb(230, 166, 67) else Color.rgb(91, 139, 183)
+            item.addView(IconView(iconName, iconTint), LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                setMargins(dp(5), 0, dp(10), 0)
+            })
             val details = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
