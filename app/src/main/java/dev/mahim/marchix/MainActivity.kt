@@ -6,6 +6,9 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -17,6 +20,7 @@ import androidx.documentfile.provider.DocumentFile
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.util.Locale
+import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -53,7 +57,33 @@ class MainActivity : Activity() {
             root = DocumentFile.fromTreeUri(this, uri)
             root?.let { stack.add(it) }
         } catch (_: Exception) { root = null }
+        if (root == null && hasAllFilesAccess()) useAllFilesRoot()
         render()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (hasAllFilesAccess() && root == null) { useAllFilesRoot(); if (::page.isInitialized) render() }
+    }
+
+    private fun hasAllFilesAccess(): Boolean = Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
+
+    private fun useAllFilesRoot() {
+        val storage = Environment.getExternalStorageDirectory()
+        root = DocumentFile.fromFile(storage)
+        stack.clear(); root?.let { stack.add(it) }
+        prefs.edit().remove("root_uri").apply()
+    }
+
+    private fun requestAllFilesAccess() {
+        if (Build.VERSION.SDK_INT < 30) { chooseFolder(); return }
+        if (Environment.isExternalStorageManager()) { useAllFilesRoot(); render(); return }
+        try {
+            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+            startActivity(intent)
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+        }
     }
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
@@ -87,7 +117,7 @@ class MainActivity : Activity() {
         path.addView(button("↻") { refresh() })
         page.addView(path)
         search = EditText(this).apply {
-            hint = "Search files and folders"; singleLine = true; textSize = 14f
+            hint = "Search files and folders"; setSingleLine(true); textSize = 14f
             setPadding(dp(12), dp(5), dp(12), dp(5))
             setText(query)
             addTextChangedListener(object : TextWatcher {
@@ -120,8 +150,9 @@ class MainActivity : Activity() {
         if (folder == null) {
             listing.addView(text("Welcome to MArchix", 21f, ink, true).apply { setPadding(0, dp(28), 0, dp(8)) })
             listing.addView(text("Choose a storage location to unlock file management.", 14f, muted))
-            listing.addView(button("Choose storage folder") { chooseFolder() })
-            listing.addView(button("Open storage picker") { chooseFolder() })
+            listing.addView(button("Grant access to all files  →") { requestAllFilesAccess() })
+            listing.addView(button("Choose a folder instead") { chooseFolder() })
+            listing.addView(text("All-files access is optional and must be enabled in Android Settings. It lets MArchix manage shared internal storage more broadly.", 12f, muted))
             return
         }
         val all = try { folder.listFiles().toList() } catch (_: Exception) { emptyList() }
@@ -206,17 +237,18 @@ class MainActivity : Activity() {
     private fun refresh() { renderItems(); Toast.makeText(this, "Refreshed", Toast.LENGTH_SHORT).show() }
 
     private fun mainMenu() {
-        val options = arrayOf("Choose storage", "Sort by", "Show hidden files: ${if (showHidden) "ON" else "OFF"}",
+        val options = arrayOf("Manage all files access", "Choose storage folder", "Sort by", "Show hidden files: ${if (showHidden) "ON" else "OFF"}",
             "Switch to ${if (gridMode) "list" else "grid"} view", "Create", "Settings", "About")
         AlertDialog.Builder(this).setTitle("MArchix").setItems(options) { _, which ->
             when (which) {
-                0 -> chooseFolder()
-                1 -> sortMenu()
-                2 -> { showHidden = !showHidden; renderItems() }
-                3 -> { gridMode = !gridMode; renderItems() }
-                4 -> createMenu()
-                5 -> settings()
-                6 -> AlertDialog.Builder(this).setTitle("MArchix").setMessage("MArchix 0.2\nNative Android file manager\nPowerful inside. Clean outside.").setPositiveButton("OK", null).show()
+                0 -> requestAllFilesAccess()
+                1 -> chooseFolder()
+                2 -> sortMenu()
+                3 -> { showHidden = !showHidden; renderItems() }
+                4 -> { gridMode = !gridMode; renderItems() }
+                5 -> createMenu()
+                6 -> settings()
+                7 -> AlertDialog.Builder(this).setTitle("MArchix").setMessage("MArchix 0.2\nNative Android file manager\nPowerful inside. Clean outside.").setPositiveButton("OK", null).show()
             }
         }.show()
     }
@@ -226,8 +258,8 @@ class MainActivity : Activity() {
         }.setNegativeButton("Cancel", null).show()
     }
     private fun settings() {
-        AlertDialog.Builder(this).setTitle("Settings").setItems(arrayOf("Show hidden files", "Default sorting", "Grid / list view", "Change storage folder")) { _, which ->
-            when (which) { 0 -> { showHidden = !showHidden; renderItems() }; 1 -> { sortMode = 0; renderItems() }; 2 -> { gridMode = !gridMode; renderItems() }; 3 -> chooseFolder() }
+        AlertDialog.Builder(this).setTitle("Settings").setItems(arrayOf("Manage all files access", "Show hidden files", "Default sorting", "Grid / list view", "Change storage folder")) { _, which ->
+            when (which) { 0 -> requestAllFilesAccess(); 1 -> { showHidden = !showHidden; renderItems() }; 2 -> { sortMode = 0; renderItems() }; 3 -> { gridMode = !gridMode; renderItems() }; 4 -> chooseFolder() }
         }.show()
     }
     private fun createMenu() {
