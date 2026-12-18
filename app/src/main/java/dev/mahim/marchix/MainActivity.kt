@@ -145,7 +145,10 @@ class MainActivity : Activity() {
         top.addView(ImageView(this).apply { setImageResource(R.drawable.ic_launcher_bitmap); scaleType = ImageView.ScaleType.FIT_CENTER },
             LinearLayout.LayoutParams(dp(38),dp(38)).apply { setMargins(0,0,dp(10),0) })
         top.addView(text("MArchix", 25f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(button("⋮") { mainMenu() }.apply { setTextColor(Color.WHITE); textSize = 25f })
+        top.addView(FrameLayout(this).apply {
+            addView(IconView("more",Color.WHITE),FrameLayout.LayoutParams(dp(24),dp(24),Gravity.CENTER))
+            setPadding(dp(10),dp(10),dp(10),dp(10)); setOnClickListener { mainMenu() }
+        })
         header.addView(top)
         val storagePanel = row().apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -498,7 +501,7 @@ class MainActivity : Activity() {
             item.addView(details, LinearLayout.LayoutParams(0, dp(52), 1f))
             val date = if (file.lastModified() > 0) java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(java.util.Date(file.lastModified())) else ""
             item.addView(text(date, 10f, muted).apply { gravity = Gravity.CENTER_VERTICAL })
-            item.addView(button("⋮") { fileMenu(file) }.apply { setTextColor(muted); textSize = 20f })
+            item.addView(iconButton("more") { fileMenu(file) })
             listing.addView(item, LinearLayout.LayoutParams(-1, dp(68)))
             val divider = View(this).apply { setBackgroundColor(Color.rgb(232, 234, 236)) }
             listing.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
