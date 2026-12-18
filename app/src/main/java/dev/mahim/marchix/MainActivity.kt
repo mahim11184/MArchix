@@ -951,16 +951,45 @@ class MainActivity : ComponentActivity() {
         try {
             val content = openInput(file)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                 ?: throw Exception("Cannot read this file")
-            val body = TextView(this).apply {
-                text = content; textSize = 13f; setTextColor(ink)
+            val editor = EditText(this).apply {
+                setText(content)
+                textSize = 13f
+                setTextColor(ink)
                 setPadding(dp(16), dp(12), dp(16), dp(12))
-                setTextIsSelectable(true); typeface = android.graphics.Typeface.MONOSPACE
+                typeface = android.graphics.Typeface.MONOSPACE
+                gravity = Gravity.TOP or Gravity.START
+                minLines = 12
+                setHorizontallyScrolling(false)
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                    android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             }
-            val scroll = ScrollView(this).apply { addView(body) }
-            AlertDialog.Builder(this).setTitle(file.name ?: "Text file")
-                .setView(scroll).setPositiveButton("Close", null)
-                .setNeutralButton("Share") { _, _ -> share(file) }.show()
-        } catch (e: Exception) { toast("Cannot preview text: ${e.message}") }
+            val scroll = ScrollView(this).apply { addView(editor) }
+            val dialog = AlertDialog.Builder(this).setTitle(file.name ?: "Text file")
+                .setView(scroll)
+                .setPositiveButton("Save", null)
+                .setNegativeButton("Close", null)
+                .setNeutralButton("Share") { _, _ -> share(file) }
+                .create()
+            dialog.setOnShowListener {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    try {
+                        val output = if (file.uri.scheme == "file") {
+                            FileOutputStream(File(file.uri.path!!), false)
+                        } else {
+                            contentResolver.openOutputStream(file.uri, "wt")
+                        } ?: throw Exception("No write access")
+                        output.bufferedWriter(Charsets.UTF_8).use { it.write(editor.text.toString()) }
+                        toast("Saved changes")
+                        dialog.dismiss()
+                    } catch (e: Exception) {
+                        toast("Save failed: ${e.message}")
+                    }
+                }
+            }
+            dialog.show()
+            dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        } catch (e: Exception) { toast("Cannot open text file: ${e.message}") }
     }
 
     private fun previewImage(file: DocumentFile) {
@@ -1006,22 +1035,32 @@ class MainActivity : ComponentActivity() {
 
     private fun openWithExternalApp(file: DocumentFile) {
         try {
-            if (file.uri.scheme == "file") {
-                val path = file.uri.path ?: throw Exception("Missing file path")
-                val contentUri = androidx.core.content.FileProvider.getUriForFile(
-                    this, "$packageName.fileprovider", File(path)
-                )
-                startActivity(Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(contentUri, file.type ?: mimeForExtension(extension(file)))
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                })
-            } else {
-                startActivity(Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(file.uri, file.type ?: mimeForExtension(extension(file)))
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                })
+            // Stage SAF and shared-storage files in the app cache so external apps,
+            // especially Android's package installer, can read them consistently.
+            val ext = extension(file)
+            val mime = mimeForExtension(ext).takeIf { it != "*/*" }
+                ?: file.type?.takeIf { it.isNotBlank() } ?: "*/*"
+            val staged = File.createTempFile("marchix_open_", if (ext.isBlank()) ".bin" else ".$ext", cacheDir)
+            openInput(file)?.use { input ->
+                FileOutputStream(staged, false).use { output ->
+                    if (input == null) throw Exception("Cannot read file")
+                    input.copyTo(output)
+                }
+            } ?: throw Exception("Cannot read file")
+            val contentUri = androidx.core.content.FileProvider.getUriForFile(
+                this, "$packageName.fileprovider", staged
+            )
+            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (ext == "apk") addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-        } catch (_: Exception) { toast("No compatible app found for this file type") }
+            startActivity(Intent.createChooser(viewIntent, "Open with"))
+        } catch (e: Exception) {
+            toast(if (extension(file) == "apk")
+                "Cannot start APK installer: ${e.message}"
+            else "No compatible app found: ${e.message}")
+        }
     }
 
     private fun mimeForExtension(ext: String): String = when (ext) {
