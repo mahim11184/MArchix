@@ -256,7 +256,7 @@ class MainActivity : Activity() {
 
     private inner class IconView(private val kind: String, private val tint: Int) : View(this@MainActivity) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = tint; style = Paint.Style.STROKE; strokeWidth = dp(2.3).toFloat()
+            color = tint; style = Paint.Style.STROKE; strokeWidth = 2.3f * resources.displayMetrics.density
             strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         }
         override fun onDraw(canvas: Canvas) {
@@ -614,7 +614,7 @@ class MainActivity : Activity() {
 
     private fun closeMenu(overlay:View) {
         val panel=(overlay as? ViewGroup)?.getChildAt(0)
-        val remove={ (overlay.parent as? ViewGroup)?.removeView(overlay) }
+        val remove: () -> Unit = { (overlay.parent as? ViewGroup)?.removeView(overlay); Unit }
         if(!animationsEnabled || panel==null) { remove(); return }
         panel.animate().translationX(panel.width.toFloat()).setDuration(190).withEndAction(remove).start()
         overlay.animate().alpha(0f).setDuration(170).start()
