@@ -22,3 +22,6 @@ GitHub Actions builds a debug APK on pushes to `main`. Download the `MArchix-deb
 
 ## Roadmap
 This is an actively developing file manager, not yet a complete ZArchiver replacement. Advanced archive formats (RAR/7z/TAR), encrypted archives, archive browsing without extraction, and network storage are not implemented yet.
+
+
+Launcher icon: uses the supplied MArchix artwork as a single shared WebP resource for legacy and adaptive launchers.
