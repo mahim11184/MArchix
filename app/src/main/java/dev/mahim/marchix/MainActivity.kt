@@ -209,7 +209,7 @@ class MainActivity : ComponentActivity() {
     private fun openStorageCleanup() {
         try {
             val intent = if (Build.VERSION.SDK_INT >= 29) {
-                Intent(Settings.ACTION_MANAGE_STORAGE)
+                Intent(android.os.storage.StorageManager.ACTION_MANAGE_STORAGE)
             } else {
                 Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
             }
