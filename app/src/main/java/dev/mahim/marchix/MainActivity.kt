@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     private var showHidden = false
     private var gridMode = false
     private var sortMode = 0
+    private var animationsEnabled = true
     private var query = ""
     private lateinit var page: LinearLayout
     private lateinit var listing: LinearLayout
@@ -140,6 +141,8 @@ class MainActivity : Activity() {
             }
         }
         val top = row()
+        top.addView(ImageView(this).apply { setImageResource(R.drawable.ic_launcher_bitmap); scaleType = ImageView.ScaleType.FIT_CENTER },
+            LinearLayout.LayoutParams(dp(38),dp(38)).apply { setMargins(0,0,dp(10),0) })
         top.addView(text("MArchix", 25f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(button("⋮") { mainMenu() }.apply { setTextColor(Color.WHITE); textSize = 25f })
         header.addView(top)
@@ -279,6 +282,11 @@ class MainActivity : Activity() {
                 "archive" -> { rect(5f,8f,35f,34f,3f); line(5f,13f,35f,13f); line(17f,18f,23f,18f); line(17f,23f,23f,23f) }
                 "pdf","document" -> { canvas.drawRoundRect(9f,4f,31f,36f,3f,3f,p); line(14f,15f,26f,15f); line(14f,21f,26f,21f); line(14f,27f,23f,27f) }
                 "selected" -> { line(7f,21f,16f,30f); line(16f,30f,34f,10f) }
+                "sort" -> { line(6f,10f,34f,10f); line(6f,20f,27f,20f); line(6f,30f,19f,30f) }
+                "eye" -> { canvas.drawOval(3f,10f,37f,30f,p); canvas.drawCircle(20f,20f,5f,p) }
+                "settings" -> { canvas.drawCircle(20f,20f,7f,p); canvas.drawCircle(20f,20f,14f,p) }
+                "info" -> { canvas.drawCircle(20f,20f,15f,p); line(20f,18f,20f,28f); canvas.drawCircle(20f,11f,1.5f,fill) }
+                "exit" -> { rect(5f,5f,35f,35f,3f); line(8f,20f,29f,20f); line(22f,13f,29f,20f); line(22f,27f,29f,20f) }
                 "back" -> { line(28f,20f,8f,20f); line(8f,20f,18f,10f); line(8f,20f,18f,30f) }
                 "search" -> { canvas.drawCircle(17f,17f,10f,p); line(24f,24f,34f,34f) }
                 "list" -> { for (y in listOf(10f,20f,30f)) { canvas.drawCircle(7f,y,1.5f,fill); line(14f,y,34f,y) } }
@@ -543,31 +551,121 @@ class MainActivity : Activity() {
     private fun refresh() { renderItems(); Toast.makeText(this, "Refreshed", Toast.LENGTH_SHORT).show() }
 
     private fun mainMenu() {
-        val options = arrayOf("Manage all files access", "Choose storage folder", "Sort by", "Show hidden files: ${if (showHidden) "ON" else "OFF"}",
-            "Switch to ${if (gridMode) "list" else "grid"} view", "Create", "Settings", "About")
-        AlertDialog.Builder(this).setTitle("MArchix").setItems(options) { _, which ->
-            when (which) {
-                0 -> requestAllFilesAccess()
-                1 -> chooseFolder()
-                2 -> sortMenu()
-                3 -> { showHidden = !showHidden; renderItems() }
-                4 -> { gridMode = !gridMode; renderItems() }
-                5 -> createMenu()
-                6 -> settings()
-                7 -> AlertDialog.Builder(this).setTitle("MArchix").setMessage("MArchix 0.2\nNative Android file manager\nPowerful inside. Clean outside.").setPositiveButton("OK", null).show()
+        val decor = window.decorView as ViewGroup
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(110,10,28,48)); alpha=0f
+            setOnClickListener { closeMenu(this) }
+        }
+        val panel = LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL; setPadding(dp(18),dp(22),dp(14),dp(18))
+            background=GradientDrawable().apply {
+                setColor(Color.rgb(249,252,255))
+                cornerRadii=floatArrayOf(dp(24).toFloat(),dp(24).toFloat(),0f,0f,0f,0f,dp(24).toFloat(),dp(24).toFloat())
             }
-        }.show()
+            elevation=dp(18).toFloat(); setOnClickListener { }
+        }
+        val panelWidth=minOf(dp(318),(resources.displayMetrics.widthPixels*.86f).toInt())
+        overlay.addView(panel,FrameLayout.LayoutParams(panelWidth,-1,Gravity.END))
+        val head=row().apply { gravity=Gravity.CENTER_VERTICAL; setPadding(0,0,0,dp(18)) }
+        head.addView(ImageView(this).apply { setImageResource(R.drawable.ic_launcher_bitmap); scaleType=ImageView.ScaleType.FIT_CENTER },
+            LinearLayout.LayoutParams(dp(42),dp(42)).apply { setMargins(0,0,dp(12),0) })
+        head.addView(LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            addView(text("MArchix",20f,ink,true)); addView(text("File manager",12f,muted))
+        },LinearLayout.LayoutParams(0,-2,1f))
+        panel.addView(head)
+        panel.addView(View(this).apply { setBackgroundColor(Color.rgb(224,235,245)) },LinearLayout.LayoutParams(-1,dp(1)))
+        val scroll=ScrollView(this)
+        val items=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(0,dp(10),0,0) }
+        scroll.addView(items); panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        fun addMenu(icon:String,label:String,action:()->Unit) {
+            val item=row().apply {
+                gravity=Gravity.CENTER_VERTICAL; setPadding(dp(8),dp(14),dp(8),dp(14))
+                isClickable=true; isFocusable=true
+                setOnClickListener { closeMenu(overlay); action() }
+            }
+            item.addView(IconView(icon,Color.rgb(83,133,181)),LinearLayout.LayoutParams(dp(25),dp(25)).apply { setMargins(0,0,dp(16),0) })
+            item.addView(text(label,16f,ink),LinearLayout.LayoutParams(0,-2,1f))
+            items.addView(item,LinearLayout.LayoutParams(-1,-2))
+        }
+        addMenu("search","Search") {
+            if (::search.isInitialized) { search.visibility=View.VISIBLE; search.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(search,InputMethodManager.SHOW_IMPLICIT) }
+        }
+        addMenu("selected","Select all") { selectAll() }
+        addMenu("sort","Sort") { sortMenu() }
+        addMenu("eye","Show hidden files") { showHidden=!showHidden; renderItems() }
+        addMenu("grid","Switch view") { gridMode=!gridMode; renderItems() }
+        addMenu("folder","Create new") { createMenu() }
+        addMenu("settings","Settings") { settings() }
+        addMenu("info","About MArchix") {
+            AlertDialog.Builder(this).setTitle("MArchix").setMessage("Native Android file manager\\nPowerful inside. Clean outside.").setPositiveButton("OK",null).show()
+        }
+        addMenu("exit","Exit") { finish() }
+        decor.addView(overlay,ViewGroup.LayoutParams(-1,-1))
+        panel.translationX=panelWidth.toFloat()
+        overlay.animate().alpha(1f).setDuration(180).start()
+        panel.animate().translationX(0f).setDuration(if(animationsEnabled)260 else 0)
+            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
+
+    private fun closeMenu(overlay:View) {
+        val panel=(overlay as? ViewGroup)?.getChildAt(0)
+        val remove={ (overlay.parent as? ViewGroup)?.removeView(overlay) }
+        if(!animationsEnabled || panel==null) { remove(); return }
+        panel.animate().translationX(panel.width.toFloat()).setDuration(190).withEndAction(remove).start()
+        overlay.animate().alpha(0f).setDuration(170).start()
+    }
+
     private fun sortMenu() {
         AlertDialog.Builder(this).setTitle("Sort files").setSingleChoiceItems(arrayOf("Folders first, name", "Name A–Z", "Modified (newest)", "Size (largest)", "Size (smallest)"), sortMode) { d, which ->
             sortMode = which; d.dismiss(); renderItems()
         }.setNegativeButton("Cancel", null).show()
     }
     private fun settings() {
-        AlertDialog.Builder(this).setTitle("Settings").setItems(arrayOf("Manage all files access", "Show hidden files", "Default sorting", "Grid / list view", "Change storage folder")) { _, which ->
-            when (which) { 0 -> requestAllFilesAccess(); 1 -> { showHidden = !showHidden; renderItems() }; 2 -> { sortMode = 0; renderItems() }; 3 -> { gridMode = !gridMode; renderItems() }; 4 -> chooseFolder() }
-        }.show()
+        val screen=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(244,248,253)); alpha=0f }
+        val top=row().apply {
+            gravity=Gravity.CENTER_VERTICAL; setPadding(dp(16),dp(14),dp(16),dp(14))
+            background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(Color.rgb(218,237,252),Color.rgb(239,247,255)))
+        }
+        top.addView(iconButton("back") { render() })
+        top.addView(text("Settings",23f,ink,true).apply { setPadding(dp(12),0,0,0) })
+        screen.addView(top,LinearLayout.LayoutParams(-1,dp(64)))
+        val scroll=ScrollView(this)
+        val content=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(0,dp(8),0,dp(28)) }
+        scroll.addView(content); screen.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        fun section(title:String) { content.addView(text(title,15f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) }) }
+        fun setting(title:String,subtitle:String?=null,checked:Boolean?=null,onClick:(()->Unit)?=null,onToggle:((Boolean)->Unit)?=null) {
+            val item=row().apply {
+                gravity=Gravity.CENTER_VERTICAL; setPadding(dp(20),dp(13),dp(20),dp(13)); setBackgroundColor(Color.argb(190,255,255,255))
+                if(onClick!=null) { isClickable=true; setOnClickListener { onClick() } }
+            }
+            val labels=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+            labels.addView(text(title,16f,ink))
+            if(subtitle!=null) labels.addView(text(subtitle,12f,muted))
+            item.addView(labels,LinearLayout.LayoutParams(0,-2,1f))
+            if(checked!=null) item.addView(Switch(this).apply { isChecked=checked; setOnCheckedChangeListener { _,v -> onToggle?.invoke(v) } })
+            else if(onClick!=null) item.addView(text("›",25f,muted))
+            content.addView(item,LinearLayout.LayoutParams(-1,-2))
+            content.addView(View(this).apply { setBackgroundColor(Color.rgb(226,233,241)) },LinearLayout.LayoutParams(-1,dp(1)))
+        }
+        section("GENERAL")
+        setting("Storage access",if(hasAllFilesAccess())"All files access is enabled" else "Grant access to shared storage",onClick={requestAllFilesAccess()})
+        setting("Choose storage folder","Use Android's folder picker",onClick={chooseFolder()})
+        val sorts=arrayOf("Folders first, name","Name A–Z","Modified (newest)","Size (largest)","Size (smallest)")
+        setting("Default sorting",sorts[sortMode],onClick={sortMenu()})
+        section("FILE BROWSER")
+        setting("Show hidden files","Display dot-prefixed files and folders",showHidden,onToggle={v->showHidden=v;renderItems()})
+        setting("Grid view","Use tiles instead of a list",gridMode,onToggle={v->gridMode=v;renderItems()})
+        section("APPEARANCE")
+        setting("Fluid animations","Smooth menu and screen transitions",animationsEnabled,onToggle={v->animationsEnabled=v;prefs.edit().putBoolean("animations",v).apply()})
+        section("ABOUT")
+        setting("MArchix","Powerful inside. Clean outside. • Version 0.2")
+        setContentView(screen)
+        screen.translationX=if(animationsEnabled)dp(32).toFloat() else 0f
+        screen.animate().alpha(1f).translationX(0f).setDuration(if(animationsEnabled)250 else 0)
+            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
+
     private fun createMenu() {
         AlertDialog.Builder(this).setTitle("Create new").setItems(arrayOf("Folder", "Text file", "ZIP archive from selection")) { _, which ->
             when (which) { 0 -> createFolder(); 1 -> createTextFile(); 2 -> createZipSelected() }
