@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
@@ -86,6 +87,10 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun rounded(fill: Int, stroke: Int = Color.TRANSPARENT, radius: Int = 16): GradientDrawable = GradientDrawable().apply {
+        setColor(fill); cornerRadius = dp(radius).toFloat()
+        if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
+    }
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun text(value: String, size: Float = 14f, color: Int = ink, bold: Boolean = false) =
         TextView(this).apply {
@@ -102,11 +107,11 @@ class MainActivity : Activity() {
     private fun render() {
         page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(bg)
-            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setPadding(dp(16), dp(10), dp(16), dp(10))
         }
         val bar = row()
         bar.addView(button("☰") { mainMenu() })
-        bar.addView(text("MArchix", 23f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(text("MArchix", 23f, ink, true)); addView(text("POWERFUL INSIDE · CLEAN OUTSIDE", 9f, muted, true)) }, LinearLayout.LayoutParams(0, -2, 1f))
         bar.addView(button("＋") { createMenu() })
         bar.addView(button("⋮") { mainMenu() })
         page.addView(bar)
@@ -117,8 +122,8 @@ class MainActivity : Activity() {
         path.addView(button("↻") { refresh() })
         page.addView(path)
         search = EditText(this).apply {
-            hint = "Search files and folders"; setSingleLine(true); textSize = 14f
-            setPadding(dp(12), dp(5), dp(12), dp(5))
+            hint = "⌕  Search files and folders"; setSingleLine(true); textSize = 14f
+            setPadding(dp(14), dp(5), dp(14), dp(5)); background = rounded(Color.WHITE, Color.rgb(225, 232, 237), 14)
             setText(query)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -148,7 +153,7 @@ class MainActivity : Activity() {
         listing.removeAllViews()
         val folder = current()
         if (folder == null) {
-            listing.addView(text("Welcome to MArchix", 21f, ink, true).apply { setPadding(0, dp(28), 0, dp(8)) })
+            listing.addView(text("Your files, organised.", 23f, ink, true).apply { setPadding(0, dp(28), 0, dp(8)) })
             listing.addView(text("Choose a storage location to unlock file management.", 14f, muted))
             listing.addView(button("Grant access to all files  →") { requestAllFilesAccess() })
             listing.addView(button("Choose a folder instead") { chooseFolder() })
@@ -172,7 +177,7 @@ class MainActivity : Activity() {
             val chosen = selected.containsKey(key)
             val item = row().apply {
                 setPadding(dp(10), dp(9), dp(8), dp(9))
-                setBackgroundColor(if (chosen) Color.rgb(224, 241, 250) else Color.WHITE)
+                background = rounded(if (chosen) Color.rgb(229, 244, 252) else Color.WHITE, if (chosen) accent else Color.rgb(232, 237, 241), 14)
                 setOnClickListener {
                     if (selected.isNotEmpty()) toggleSelection(file)
                     else if (file.isDirectory) { stack.add(file); query = ""; render() } else openFile(file)
@@ -186,7 +191,7 @@ class MainActivity : Activity() {
             details.addView(text(meta, 11f, muted).apply { maxLines = 1 })
             item.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
             item.addView(button("⋮") { fileMenu(file) })
-            listing.addView(item, LinearLayout.LayoutParams(-1, dp(62)).apply { bottomMargin = dp(4) })
+            listing.addView(item, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(7) })
         }
     }
 
