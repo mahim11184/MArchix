@@ -154,13 +154,6 @@ class MainActivity : Activity() {
         page.addView(text("QUICK ACCESS",11f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) })
         val downloads = homeShortcut("download","Downloads",Color.rgb(74,157,218)) { openHomeFolder("Download") }
         page.addView(downloads,LinearLayout.LayoutParams(dp(112),dp(120)).apply { setMargins(dp(14),0,0,0) })
-        page.addView(text("ANDROID FOLDERS",11f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) })
-        val androidFolders = row().apply { gravity=Gravity.TOP; setPadding(dp(10),0,dp(10),0) }
-        androidFolders.addView(homeShortcut("folder","Data",Color.rgb(75,151,211)) { openAndroidPrivateFolder("data") },
-            LinearLayout.LayoutParams(0,dp(116),1f).apply { setMargins(dp(4),0,dp(5),0) })
-        androidFolders.addView(homeShortcut("folder","OBB",Color.rgb(75,151,211)) { openAndroidPrivateFolder("obb") },
-            LinearLayout.LayoutParams(0,dp(116),1f).apply { setMargins(dp(5),0,dp(4),0) })
-        page.addView(androidFolders)
         page.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
         frame.addView(page,FrameLayout.LayoutParams(-1,-1))
         setContentView(frame)
@@ -690,6 +683,9 @@ class MainActivity : Activity() {
         section("GENERAL")
         setting("Storage access",if(hasAllFilesAccess())"All files access is enabled" else "Grant access to shared storage",onClick={requestAllFilesAccess()})
         setting("Choose storage folder","Use Android's folder picker",onClick={chooseFolder()})
+        section("ANDROID FOLDERS")
+        setting("Android Data","Open /storage/emulated/0/Android/data/",onClick={openAndroidPrivateFolder("data")})
+        setting("Android OBB","Open /storage/emulated/0/Android/obb/",onClick={openAndroidPrivateFolder("obb")})
         val sorts=arrayOf("Folders first, name","Name A–Z","Modified (newest)","Size (largest)","Size (smallest)")
         setting("Default sorting",sorts[sortMode],onClick={sortMenu()})
         section("FILE BROWSER")
