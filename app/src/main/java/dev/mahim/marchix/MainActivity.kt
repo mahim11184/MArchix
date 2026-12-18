@@ -67,7 +67,7 @@ class MainActivity : Activity() {
             val uri = Uri.parse(saved)
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             root = DocumentFile.fromTreeUri(this, uri)
-            root?.let { stack.add(it) }
+            stack.clear()
         } catch (_: Exception) { root = null }
         if (root == null && hasAllFilesAccess()) useAllFilesRoot()
         render()
@@ -83,7 +83,7 @@ class MainActivity : Activity() {
     private fun useAllFilesRoot() {
         val storage = Environment.getExternalStorageDirectory()
         root = DocumentFile.fromFile(storage)
-        stack.clear(); root?.let { stack.add(it) }
+        stack.clear()
         prefs.edit().remove("root_uri").apply()
     }
 
@@ -448,7 +448,7 @@ class MainActivity : Activity() {
             val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             contentResolver.takePersistableUriPermission(uri, flags)
             root = DocumentFile.fromTreeUri(this, uri)
-            stack.clear(); root?.let { stack.add(it) }
+            stack.clear()
             prefs.edit().putString("root_uri", uri.toString()).apply()
             selected.clear(); query = ""; render()
         }
