@@ -25,3 +25,7 @@ This is an actively developing file manager, not yet a complete ZArchiver replac
 
 
 Launcher icon: uses the supplied MArchix artwork as a single shared WebP resource for legacy and adaptive launchers.
+
+
+### Branding and home screen
+The launcher uses the supplied MArchix artwork as an optimized PNG at `app/src/main/res/drawable/icon.png`. The home screen uses frosted-blue storage and Downloads tiles with dedicated vector icons.
