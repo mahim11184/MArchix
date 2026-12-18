@@ -62,6 +62,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        animationsEnabled = prefs.getBoolean("animations", true)
         window.statusBarColor = bg
         window.navigationBarColor = bg
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
@@ -589,7 +590,7 @@ class MainActivity : Activity() {
             items.addView(item,LinearLayout.LayoutParams(-1,-2))
         }
         addMenu("search","Search") {
-            if (::search.isInitialized) { search.visibility=View.VISIBLE; search.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(search,InputMethodManager.SHOW_IMPLICIT) }
+            if (current() != null && ::search.isInitialized) { search.visibility=View.VISIBLE; search.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(search,InputMethodManager.SHOW_IMPLICIT) }
         }
         addMenu("selected","Select all") { selectAll() }
         addMenu("sort","Sort") { sortMenu() }
@@ -601,7 +602,7 @@ class MainActivity : Activity() {
             AlertDialog.Builder(this).setTitle("MArchix").setMessage("Native Android file manager\\nPowerful inside. Clean outside.").setPositiveButton("OK",null).show()
         }
         addMenu("exit","Exit") { finish() }
-        decor.addView(overlay,ViewGroup.LayoutParams(-1,-1))
+        decor.addView(overlay,FrameLayout.LayoutParams(-1,-1))
         panel.translationX=panelWidth.toFloat()
         overlay.animate().alpha(1f).setDuration(180).start()
         panel.animate().translationX(0f).setDuration(if(animationsEnabled)260 else 0)
