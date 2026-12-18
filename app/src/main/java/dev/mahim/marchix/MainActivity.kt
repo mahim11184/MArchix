@@ -124,88 +124,76 @@ class MainActivity : Activity() {
     }
 
     private fun renderHome() {
-        val cyan = Color.rgb(105, 174, 225)
-        window.statusBarColor = cyan
-        window.navigationBarColor = Color.WHITE
-        window.decorView.systemUiVisibility = 0
         val frame = FrameLayout(this)
-        page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg)
-        }
+        page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(22))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(82, 158, 218), Color.rgb(124, 190, 231))).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(20),dp(18),dp(20),dp(22))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(73,151,211),Color.rgb(126,194,231))).apply {
                 cornerRadii = floatArrayOf(0f,0f,0f,0f,dp(28).toFloat(),dp(28).toFloat(),dp(28).toFloat(),dp(28).toFloat())
             }
         }
         val top = row()
-        top.addView(ImageView(this).apply { setImageResource(R.drawable.ic_launcher_bitmap); scaleType = ImageView.ScaleType.FIT_CENTER },
-            LinearLayout.LayoutParams(dp(38),dp(38)).apply { setMargins(0,0,dp(10),0) })
-        top.addView(text("MArchix", 25f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(FrameLayout(this).apply {
-            addView(IconView("more",Color.WHITE),FrameLayout.LayoutParams(dp(24),dp(24),Gravity.CENTER))
-            setPadding(dp(10),dp(10),dp(10),dp(10)); setOnClickListener { mainMenu() }
-        })
+        top.addView(ImageView(this).apply { setImageResource(R.drawable.ic_launcher_bitmap); scaleType=ImageView.ScaleType.FIT_CENTER },LinearLayout.LayoutParams(dp(40),dp(40)).apply { setMargins(0,0,dp(10),0) })
+        top.addView(text("MArchix",25f,Color.WHITE,true),LinearLayout.LayoutParams(0,-2,1f))
+        top.addView(FrameLayout(this).apply { addView(IconView("more",Color.WHITE),FrameLayout.LayoutParams(dp(24),dp(24),Gravity.CENTER)); setPadding(dp(10),dp(10),dp(10),dp(10)); setOnClickListener { mainMenu() } })
         header.addView(top)
-        val storagePanel = row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(24), 0, dp(12))
-        }
-        val ring = StorageRingView()
-        storagePanel.addView(ring, LinearLayout.LayoutParams(dp(150), dp(150)))
-        val stats = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), 0, 0, 0)
-        }
-        val imageSize = text("Images     Scanning…", 14f, Color.WHITE)
-        val audioSize = text("Audio       Scanning…", 14f, Color.WHITE)
-        val videoSize = text("Videos     Scanning…", 14f, Color.WHITE)
-        listOf(imageSize, audioSize, videoSize).forEach {
-            it.setPadding(0, dp(5), 0, dp(5))
-            stats.addView(it)
-        }
-        storagePanel.addView(stats, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(storagePanel)
-        header.addView(text("LOCAL STORAGE", 10f, Color.WHITE, true).apply { alpha = 0.85f })
+        header.addView(text("Your storage",16f,Color.WHITE,true).apply { setPadding(0,dp(24),0,dp(4)) })
+        header.addView(text("All your drives in one place",12f,Color.WHITE).apply { alpha=.9f })
         page.addView(header)
-        val shortcutsTitle = text("Quick access", 19f, ink, true).apply {
-            setPadding(dp(20), dp(22), dp(20), dp(12))
-        }
-        page.addView(shortcutsTitle)
-        val grid = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, dp(12), dp(12))
-        }
-        val first = row().apply { gravity = Gravity.TOP }
-        first.addView(homeShortcut("storage", "Main storage", Color.rgb(83, 151, 213)) {
-            if (root == null) requestAllFilesAccess() else { stack.clear(); root?.let { stack.add(it) }; render() }
-        }, LinearLayout.LayoutParams(0, dp(126), 1f))
-        first.addView(homeShortcut("download", "Downloads", Color.rgb(74, 157, 218)) { openHomeFolder("Download") }, LinearLayout.LayoutParams(0, dp(126), 1f))
-        first.addView(homeShortcut("apps", "Apps", Color.rgb(104, 164, 208)) {
-            try { startActivity(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) } catch (_: Exception) { toast("App settings unavailable") }
-        }, LinearLayout.LayoutParams(0, dp(126), 1f))
-        grid.addView(first)
-        val second = row().apply { gravity = Gravity.TOP }
-        second.addView(homeShortcut("image", "Images", Color.rgb(88, 169, 190)) { openHomeFolder("Pictures") }, LinearLayout.LayoutParams(0, dp(126), 1f))
-        second.addView(homeShortcut("audio", "Audio", Color.rgb(127, 151, 207)) { openHomeFolder("Music") }, LinearLayout.LayoutParams(0, dp(126), 1f))
-        second.addView(homeShortcut("video", "Videos", Color.rgb(103, 158, 197)) { openHomeFolder("Movies") }, LinearLayout.LayoutParams(0, dp(126), 1f))
-        grid.addView(second)
-        page.addView(grid)
-        page.addView(text("Browse and manage files", 13f, muted).apply {
-            setPadding(dp(20), dp(4), dp(20), dp(12))
+        page.addView(text("STORAGE",11f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) })
+        val drives = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(14),0,dp(14),0) }
+        drives.addView(storageTile("Main storage",Environment.getExternalStorageDirectory(),false) {
+            if (root == null) requestAllFilesAccess() else { stack.clear(); stack.add(root!!); render() }
         })
-        page.addView(button(if (root == null) "Grant access to all files  →" else "Browse all files  →") {
-            if (root == null) requestAllFilesAccess()
-            else { stack.clear(); root?.let { stack.add(it) }; render() }
-        })
-        frame.addView(page, FrameLayout.LayoutParams(-1, -1))
+        removableStorageRoots().forEachIndexed { index, drive ->
+            val label = if (index == 0) "SD card" else "USB drive"
+            drives.addView(storageTile(label,drive,true) { openStorageVolume(drive) })
+        }
+        page.addView(drives)
+        page.addView(text("QUICK ACCESS",11f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) })
+        val downloads = homeShortcut("download","Downloads",Color.rgb(74,157,218)) { openHomeFolder("Download") }
+        page.addView(downloads,LinearLayout.LayoutParams(dp(112),dp(120)).apply { setMargins(dp(14),0,0,0) })
+        page.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
+        frame.addView(page,FrameLayout.LayoutParams(-1,-1))
         setContentView(frame)
-        loadHomeCategorySizes(imageSize, audioSize, videoSize)
     }
 
+    private fun removableStorageRoots(): List<File> {
+        if (Build.VERSION.SDK_INT < 21) return emptyList()
+        return getExternalFilesDirs(null).orEmpty().filterNotNull().mapNotNull { appDir ->
+            try {
+                if (!Environment.isExternalStorageRemovable(appDir)) return@mapNotNull null
+                var volume: File? = appDir
+                repeat(4) { volume = volume?.parentFile }
+                volume?.takeIf { it.exists() && it.canRead() }
+            } catch (_: Exception) { null }
+        }.distinctBy { it.absolutePath }
+    }
+
+    private fun openStorageVolume(volume: File) {
+        if (!hasAllFilesAccess()) { requestAllFilesAccess(); return }
+        root = DocumentFile.fromFile(volume)
+        stack.clear(); stack.add(root!!); query=""; render()
+    }
+
+    private fun storageTile(label: String, volume: File, removable: Boolean, action: () -> Unit): View {
+        val card = LinearLayout(this).apply {
+            orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(16),dp(15),dp(16),dp(15))
+            background=rounded(Color.WHITE,Color.rgb(218,232,245),18); elevation=dp(2).toFloat(); isClickable=true; isFocusable=true; setOnClickListener { action() }
+        }
+        val icon = FrameLayout(this).apply {
+            background=rounded(Color.rgb(220,240,253),16)
+            addView(IconView(if(removable) "drive" else "storage",accent),FrameLayout.LayoutParams(dp(30),dp(30),Gravity.CENTER))
+        }
+        card.addView(icon,LinearLayout.LayoutParams(dp(58),dp(58)).apply { setMargins(0,0,dp(14),0) })
+        val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+        info.addView(text(label,16f,ink,true))
+        val detail = try { val st=StatFs(volume.path); "${sizeText(st.availableBytes)} free of ${sizeText(st.totalBytes)}" } catch (_:Exception) { if(removable) "Removable storage" else "Shared internal storage" }
+        info.addView(text(detail,12f,muted))
+        card.addView(info,LinearLayout.LayoutParams(0,-2,1f))
+        card.addView(IconView("back",muted).apply { rotation=180f },LinearLayout.LayoutParams(dp(20),dp(20)))
+        return card.also { (it.layoutParams as? LinearLayout.LayoutParams)?.bottomMargin=dp(10) }
+    }
     private fun iconButton(kind: String, action: () -> Unit): View = FrameLayout(this).apply {
         isClickable = true
         isFocusable = true
@@ -270,6 +258,7 @@ class MainActivity : Activity() {
             fun line(x1:Float,y1:Float,x2:Float,y2:Float) = canvas.drawLine(x1,y1,x2,y2,p)
             fun rect(l:Float,t:Float,r:Float,b:Float,rad:Float=3f) = canvas.drawRoundRect(l,t,r,b,rad,rad,p)
             when(kind) {
+                "drive" -> { rect(3f,7f,37f,33f,4f); line(8f,13f,32f,13f); canvas.drawCircle(12f,27f,2f,fill); canvas.drawCircle(28f,27f,2f,fill) }
                 "folder","storage" -> {
                     canvas.drawRoundRect(3f,10f,37f,33f,4f,4f,fill)
                     canvas.drawRoundRect(3f,7f,17f,14f,3f,3f,fill)
