@@ -151,12 +151,37 @@ class MainActivity : Activity() {
             drives.addView(storageTile(label,drive,true) { openStorageVolume(drive) },LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(10) })
         }
         page.addView(drives)
+        val cleanupRow = row().apply {
+            setPadding(dp(16), dp(2), dp(16), dp(2))
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        }
+        cleanupRow.addView(button("Free up space") { openStorageCleanup() })
+        page.addView(cleanupRow, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(2)
+        })
         page.addView(text("QUICK ACCESS",11f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) })
         val downloads = homeShortcut("download","Downloads",Color.rgb(74,157,218)) { openHomeFolder("Download") }
         page.addView(downloads,LinearLayout.LayoutParams(dp(112),dp(120)).apply { setMargins(dp(14),0,0,0) })
         page.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
         frame.addView(page,FrameLayout.LayoutParams(-1,-1))
         setContentView(frame)
+    }
+
+    private fun openStorageCleanup() {
+        try {
+            val intent = if (Build.VERSION.SDK_INT >= 29) {
+                Intent(Settings.ACTION_MANAGE_STORAGE)
+            } else {
+                Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
+            } catch (_: Exception) {
+                toast("Open Android Settings → Storage to free up space")
+            }
+        }
     }
 
     private fun removableStorageRoots(): List<File> {
@@ -189,8 +214,22 @@ class MainActivity : Activity() {
         card.addView(icon,LinearLayout.LayoutParams(dp(58),dp(58)).apply { setMargins(0,0,dp(14),0) })
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         info.addView(text(label,16f,ink,true))
-        val detail = try { val st=StatFs(volume.path); "${sizeText(st.availableBytes)} free of ${sizeText(st.totalBytes)}" } catch (_:Exception) { if(removable) "Removable storage" else "Shared internal storage" }
-        info.addView(text(detail,12f,muted))
+        try {
+            val stats = StatFs(volume.path)
+            val total = stats.totalBytes.coerceAtLeast(1L)
+            val free = stats.availableBytes.coerceAtLeast(0L)
+            val used = (total - free).coerceAtLeast(0L)
+            val percent = ((used * 100L) / total).toInt().coerceIn(0, 100)
+            info.addView(text("$percent% used • ${sizeText(free)} free",12f,muted))
+            info.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                progress = percent
+                progressTintList = android.content.res.ColorStateList.valueOf(accent)
+                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(218, 232, 244))
+            }, LinearLayout.LayoutParams(-1, dp(6)).apply { topMargin = dp(8) })
+        } catch (_: Exception) {
+            info.addView(text(if(removable) "Removable storage" else "Shared internal storage",12f,muted))
+        }
         card.addView(info,LinearLayout.LayoutParams(0,-2,1f))
         card.addView(IconView("back",muted).apply { rotation=180f },LinearLayout.LayoutParams(dp(20),dp(20)))
         return card.also { (it.layoutParams as? LinearLayout.LayoutParams)?.bottomMargin=dp(10) }
