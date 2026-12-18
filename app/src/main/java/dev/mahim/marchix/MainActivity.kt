@@ -4,6 +4,11 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.os.StatFs
 import android.graphics.BitmapFactory
 import android.view.WindowManager
 import android.graphics.drawable.GradientDrawable
@@ -15,6 +20,8 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.content.Context
@@ -109,46 +116,257 @@ class MainActivity : Activity() {
     private fun current() = stack.lastOrNull()
 
     private fun render() {
+        if (current() == null) renderHome() else renderBrowser()
+    }
+
+    private fun renderHome() {
+        val cyan = Color.rgb(48, 180, 205)
+        window.statusBarColor = cyan
+        window.navigationBarColor = Color.WHITE
+        window.decorView.systemUiVisibility = 0
+        val frame = FrameLayout(this)
         page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setBackgroundColor(bg)
-            setPadding(dp(16), dp(10), dp(16), dp(10))
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
         }
-        val bar = row()
-        bar.addView(button("☰") { mainMenu() })
-        bar.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(text("MArchix", 23f, ink, true)); addView(text("POWERFUL INSIDE · CLEAN OUTSIDE", 9f, muted, true)) }, LinearLayout.LayoutParams(0, -2, 1f))
-        bar.addView(button("＋") { createMenu() })
-        bar.addView(button("⋮") { mainMenu() })
-        page.addView(bar)
-        val path = row()
-        path.addView(button("‹") { goUp() })
-        path.addView(text(current()?.name ?: "File manager", 14f, muted).apply { maxLines = 1 },
-            LinearLayout.LayoutParams(0, -2, 1f))
-        path.addView(button("↻") { refresh() })
-        page.addView(path)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(16), dp(22), dp(22))
+            background = rounded(cyan, Color.TRANSPARENT, 0)
+        }
+        val top = row()
+        top.addView(text("MArchix", 25f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(button("⋮") { mainMenu() }.apply { setTextColor(Color.WHITE); textSize = 25f })
+        header.addView(top)
+        val storagePanel = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(24), 0, dp(12))
+        }
+        val ring = StorageRingView()
+        storagePanel.addView(ring, LinearLayout.LayoutParams(dp(150), dp(150)))
+        val stats = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), 0, 0, 0)
+        }
+        val imageSize = text("Images     Scanning…", 14f, Color.WHITE)
+        val audioSize = text("Audio       Scanning…", 14f, Color.WHITE)
+        val videoSize = text("Videos     Scanning…", 14f, Color.WHITE)
+        listOf(imageSize, audioSize, videoSize).forEach {
+            it.setPadding(0, dp(5), 0, dp(5))
+            stats.addView(it)
+        }
+        storagePanel.addView(stats, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(storagePanel)
+        header.addView(text("LOCAL STORAGE", 10f, Color.WHITE, true).apply { alpha = 0.85f })
+        page.addView(header)
+        val shortcutsTitle = text("Quick access", 19f, ink, true).apply {
+            setPadding(dp(20), dp(22), dp(20), dp(12))
+        }
+        page.addView(shortcutsTitle)
+        val grid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), 0, dp(14), dp(12))
+        }
+        val first = row().apply { gravity = Gravity.TOP }
+        first.addView(homeShortcut("▣", "Main storage", Color.rgb(244, 145, 18)) {
+            if (root == null) requestAllFilesAccess() else { stack.clear(); root?.let { stack.add(it) }; render() }
+        }, LinearLayout.LayoutParams(0, dp(126), 1f))
+        first.addView(homeShortcut("↓", "Downloads", Color.rgb(35, 153, 220)) { openHomeFolder("Download") }, LinearLayout.LayoutParams(0, dp(126), 1f))
+        first.addView(homeShortcut("▦", "Apps", Color.rgb(151, 195, 52)) {
+            try { startActivity(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) } catch (_: Exception) { toast("App settings unavailable") }
+        }, LinearLayout.LayoutParams(0, dp(126), 1f))
+        grid.addView(first)
+        val second = row().apply { gravity = Gravity.TOP }
+        second.addView(homeShortcut("▤", "Images", Color.rgb(40, 174, 160)) { openHomeFolder("Pictures") }, LinearLayout.LayoutParams(0, dp(126), 1f))
+        second.addView(homeShortcut("♫", "Audio", Color.rgb(139, 108, 205)) { openHomeFolder("Music") }, LinearLayout.LayoutParams(0, dp(126), 1f))
+        second.addView(homeShortcut("▣", "Videos", Color.rgb(224, 113, 94)) { openHomeFolder("Movies") }, LinearLayout.LayoutParams(0, dp(126), 1f))
+        grid.addView(second)
+        page.addView(grid)
+        page.addView(text("Browse and manage files", 13f, muted).apply {
+            setPadding(dp(20), dp(4), dp(20), dp(12))
+        })
+        page.addView(button(if (root == null) "Grant access to all files  →" else "Browse all files  →") {
+            if (root == null) requestAllFilesAccess()
+            else { stack.clear(); root?.let { stack.add(it) }; render() }
+        })
+        frame.addView(page, FrameLayout.LayoutParams(-1, -1))
+        setContentView(frame)
+        loadHomeCategorySizes(imageSize, audioSize, videoSize)
+    }
+
+    private fun homeShortcut(symbol: String, label: String, color: Int, action: () -> Unit): View {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setOnClickListener { action() }
+            isClickable = true
+            isFocusable = true
+        }
+        val circle = TextView(this).apply {
+            text = symbol
+            textSize = 31f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(color, Color.TRANSPARENT, 100)
+        }
+        item.addView(circle, LinearLayout.LayoutParams(dp(72), dp(72)))
+        item.addView(text(label, 13f, ink).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+            maxLines = 2
+        })
+        return item
+    }
+
+    private fun openHomeFolder(name: String) {
+        if (root == null) { requestAllFilesAccess(); return }
+        val folder = currentRootFolder(name)
+        if (folder == null) { toast("$name folder not found"); return }
+        stack.clear()
+        root?.let { stack.add(it) }
+        stack.add(folder)
+        query = ""
+        render()
+    }
+
+    private fun currentRootFolder(name: String): DocumentFile? = try {
+        root?.findFile(name)?.takeIf { it.isDirectory }
+    } catch (_: Exception) { null }
+
+    private fun loadHomeCategorySizes(images: TextView, audio: TextView, videos: TextView) {
+        val base = Environment.getExternalStorageDirectory()
+        Thread {
+            fun sizeOf(folderName: String): Long {
+                val folder = File(base, folderName)
+                if (!folder.exists()) return 0L
+                var total = 0L
+                try {
+                    folder.walkTopDown().forEach { if (it.isFile) total += it.length() }
+                } catch (_: Exception) {}
+                return total
+            }
+            val imageBytes = sizeOf("DCIM") + sizeOf("Pictures")
+            val audioBytes = sizeOf("Music") + sizeOf("Podcasts") + sizeOf("Recordings")
+            val videoBytes = sizeOf("Movies")
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                images.text = "Images     ${sizeText(imageBytes)}"
+                audio.text = "Audio       ${sizeText(audioBytes)}"
+                videos.text = "Videos     ${sizeText(videoBytes)}"
+            }
+        }.start()
+    }
+
+    private inner class StorageRingView : View(this@MainActivity) {
+        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = dp(7).toFloat()
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        }
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val total: Long
+            val free: Long
+            try {
+                val stat = StatFs(Environment.getExternalStorageDirectory().path)
+                total = stat.totalBytes
+                free = stat.availableBytes
+            } catch (_: Exception) { return }
+            val used = (total - free).coerceAtLeast(0L)
+            val percent = if (total > 0) (used * 100 / total).toInt() else 0
+            val cx = width / 2f
+            val cy = height / 2f
+            val radius = minOf(width, height) / 2f - dp(8)
+            stroke.color = Color.argb(85, 255, 255, 255)
+            canvas.drawCircle(cx, cy, radius, stroke)
+            stroke.color = Color.WHITE
+            canvas.drawArc(RectF(cx-radius, cy-radius, cx+radius, cy+radius), -90f, 360f * percent / 100f, false, stroke)
+            label.textSize = dp(25).toFloat()
+            canvas.drawText("$percent%", cx, cy - dp(3).toFloat(), label)
+            label.textSize = dp(13).toFloat()
+            canvas.drawText("Main storage", cx, cy + dp(20).toFloat(), label)
+            label.textSize = dp(11).toFloat()
+            canvas.drawText("${sizeText(used)} / ${sizeText(total)}", cx, cy + dp(40).toFloat(), label)
+        }
+    }
+
+    private fun renderBrowser() {
+        window.statusBarColor = Color.rgb(211, 231, 244)
+        window.navigationBarColor = Color.WHITE
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        val frame = FrameLayout(this)
+        page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(250, 250, 250))
+        }
+        val toolbar = row().apply {
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            setBackgroundColor(Color.rgb(211, 231, 244))
+        }
+        toolbar.addView(button("‹") { goUp() }.apply { textSize = 30f; setTextColor(ink) })
+        val titleBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titleBox.addView(text(if (selected.isEmpty()) "${current()?.name ?: "Storage"}" else "${selected.size} selected", 20f, ink))
+        titleBox.addView(text(stack.joinToString("  ›  ") { it.name ?: "Storage" }, 11f, muted).apply { maxLines = 1 })
+        toolbar.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
+        toolbar.addView(button("⌕") {
+            search.visibility = if (search.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            if (search.visibility == View.VISIBLE) search.requestFocus()
+        }.apply { textSize = 25f; setTextColor(ink) })
+        toolbar.addView(button(if (gridMode) "☷" else "▦") { gridMode = !gridMode; renderItems() }.apply { setTextColor(ink); textSize = 21f })
+        toolbar.addView(button("⋮") { mainMenu() }.apply { textSize = 24f; setTextColor(ink) })
+        page.addView(toolbar)
         search = EditText(this).apply {
-            hint = "⌕  Search files and folders"; setSingleLine(true); textSize = 14f
-            setPadding(dp(14), dp(5), dp(14), dp(5)); background = rounded(Color.WHITE, Color.rgb(225, 232, 237), 14)
+            hint = "Search files and folders"
+            setSingleLine(true)
+            textSize = 14f
+            setPadding(dp(14), dp(4), dp(14), dp(4))
+            background = rounded(Color.WHITE, Color.rgb(220, 226, 230), 12)
             setText(query)
+            visibility = if (query.isNotEmpty()) View.VISIBLE else View.GONE
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { query = s?.toString().orEmpty(); renderItems() }
                 override fun afterTextChanged(s: Editable?) {}
             })
         }
-        page.addView(search, LinearLayout.LayoutParams(-1, dp(46)))
-        selectionLabel = text("", 12f, muted)
+        page.addView(search, LinearLayout.LayoutParams(-1, dp(44)).apply {
+            setMargins(dp(12), dp(8), dp(12), dp(4))
+        })
+        selectionLabel = text("", 11f, muted).apply { setPadding(dp(16), dp(4), dp(16), dp(4)) }
         page.addView(selectionLabel)
         val scroll = ScrollView(this)
         listing = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(listing)
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val actions = row()
-        actions.addView(button("Copy") { copySelected(false) })
-        actions.addView(button("Cut") { copySelected(true) })
-        actions.addView(button("Paste") { paste() })
-        actions.addView(button("Select all") { selectAll() })
-        page.addView(actions)
-        setContentView(page)
+        val bottom = row().apply {
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            setBackgroundColor(Color.WHITE)
+        }
+        bottom.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
+        bottom.addView(button("Copy") { copySelected(false) }, LinearLayout.LayoutParams(0, -2, 1f))
+        bottom.addView(button("Cut") { copySelected(true) }, LinearLayout.LayoutParams(0, -2, 1f))
+        bottom.addView(button("Paste") { paste() }, LinearLayout.LayoutParams(0, -2, 1f))
+        bottom.addView(button("Select all") { selectAll() }, LinearLayout.LayoutParams(0, -2, 1f))
+        page.addView(bottom)
+        frame.addView(page, FrameLayout.LayoutParams(-1, -1))
+        val fab = TextView(this).apply {
+            text = "+"
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(0, 133, 170), Color.TRANSPARENT, 100)
+            elevation = dp(7).toFloat()
+            setOnClickListener { createMenu() }
+        }
+        frame.addView(fab, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, dp(22), dp(24))
+        })
+        setContentView(frame)
         renderItems()
     }
 
@@ -156,14 +374,7 @@ class MainActivity : Activity() {
         if (!::listing.isInitialized) return
         listing.removeAllViews()
         val folder = current()
-        if (folder == null) {
-            listing.addView(text("Your files, organised.", 23f, ink, true).apply { setPadding(0, dp(28), 0, dp(8)) })
-            listing.addView(text("Choose a storage location to unlock file management.", 14f, muted))
-            listing.addView(button("Grant access to all files  →") { requestAllFilesAccess() })
-            listing.addView(button("Choose a folder instead") { chooseFolder() })
-            listing.addView(text("All-files access is optional and must be enabled in Android Settings. It lets MArchix manage shared internal storage more broadly.", 12f, muted))
-            return
-        }
+        if (folder == null) return
         val all = try { folder.listFiles().toList() } catch (_: Exception) { emptyList() }
         var files = all.filter { showHidden || !(it.name ?: "").startsWith(".") }
         if (query.isNotBlank()) files = files.filter { (it.name ?: "").contains(query, true) }
@@ -174,28 +385,41 @@ class MainActivity : Activity() {
             4 -> files.sortedBy { it.length() }
             else -> files.sortedWith(compareByDescending<DocumentFile> { it.isDirectory }.thenBy { (it.name ?: "").lowercase(Locale.ROOT) })
         }
-        selectionLabel.text = if (selected.isEmpty()) "${files.size} items  •  ${if (gridMode) "Grid" else "List"}" else "${selected.size} selected"
-        if (files.isEmpty()) listing.addView(text(if (query.isEmpty()) "This folder is empty" else "No matching files", 15f, muted).apply { setPadding(dp(8), dp(30), 0, 0) })
+        selectionLabel.text = if (selected.isEmpty()) "${files.size} items" else "${selected.size} selected"
+        if (files.isEmpty()) listing.addView(text(if (query.isEmpty()) "This folder is empty" else "No matching files", 15f, muted).apply {
+            setPadding(dp(18), dp(32), 0, 0)
+        })
         files.forEach { file ->
             val key = file.uri.toString()
             val chosen = selected.containsKey(key)
             val item = row().apply {
-                setPadding(dp(10), dp(9), dp(8), dp(9))
-                background = rounded(if (chosen) Color.rgb(229, 244, 252) else Color.WHITE, if (chosen) accent else Color.rgb(232, 237, 241), 14)
+                setPadding(dp(12), dp(7), dp(10), dp(7))
+                background = if (chosen) rounded(Color.rgb(226, 242, 250), Color.TRANSPARENT, 0) else null
                 setOnClickListener {
                     if (selected.isNotEmpty()) toggleSelection(file)
                     else if (file.isDirectory) { stack.add(file); query = ""; render() } else openFile(file)
                 }
                 setOnLongClickListener { toggleSelection(file); true }
             }
-            item.addView(text(if (chosen) "✓" else if (file.isDirectory) "📁" else iconFor(file), 21f, accent).apply { gravity = Gravity.CENTER })
-            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
-            details.addView(text(file.name ?: "Unnamed", 14f, ink, true).apply { maxLines = 2 })
-            val meta = if (file.isDirectory) "Folder  •  ${childCount(file)} items" else "${sizeText(file.length())}  •  ${file.type ?: "File"}"
+            val glyph = if (chosen) "✓" else if (file.isDirectory) "📁" else iconFor(file)
+            item.addView(text(glyph, if (file.isDirectory) 29f else 25f, if (chosen) accent else ink).apply {
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(dp(58), dp(52)))
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), 0, dp(6), 0)
+            }
+            details.addView(text(file.name ?: "Unnamed", 16f, ink).apply { maxLines = 1 })
+            val meta = if (file.isDirectory) "${childCount(file)} items" else "${sizeText(file.length())}  •  ${file.type?.substringAfter("/") ?: "File"}"
             details.addView(text(meta, 11f, muted).apply { maxLines = 1 })
-            item.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-            item.addView(button("⋮") { fileMenu(file) })
-            listing.addView(item, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(7) })
+            item.addView(details, LinearLayout.LayoutParams(0, dp(52), 1f))
+            val date = if (file.lastModified() > 0) java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(java.util.Date(file.lastModified())) else ""
+            item.addView(text(date, 10f, muted).apply { gravity = Gravity.CENTER_VERTICAL })
+            item.addView(button("⋮") { fileMenu(file) }.apply { setTextColor(muted); textSize = 20f })
+            listing.addView(item, LinearLayout.LayoutParams(-1, dp(68)))
+            val divider = View(this).apply { setBackgroundColor(Color.rgb(232, 234, 236)) }
+            listing.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
         }
     }
 
