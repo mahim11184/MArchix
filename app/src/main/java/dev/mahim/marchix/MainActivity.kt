@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var androidFolderPickerLauncher: ActivityResultLauncher<Intent>
     private var pendingAndroidFolderKey: String? = null
     private var viewerOpen = false
+    private var listingRequestId = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -147,15 +148,46 @@ class MainActivity : ComponentActivity() {
         prefs.edit().remove("root_uri").apply()
     }
 
-    // Browse the real filesystem root with the app's existing OS-granted access.
-    // This does not elevate privileges; protected directories naturally return no children.
-    private fun openDeviceRoot() {
-        root = DocumentFile.fromFile(File("/"))
-        stack.clear()
-        root?.let { stack.add(it) }
-        selected.clear()
-        query = ""
-        render()
+    private fun navigateToAddress(rawAddress: String) {
+        val value = rawAddress.trim()
+        if (value.isBlank()) { toast("Enter a folder path"); return }
+        if (value.startsWith("content://")) {
+            toast("Use the Android folder picker for content:// locations")
+            return
+        }
+        try {
+            val target = File(value).canonicalFile
+            if (!target.exists()) { toast("Path does not exist"); return }
+            if (target.path == "/storage/emulated/0/Android/data") {
+                openAndroidPrivateFolder("data")
+                return
+            }
+            if (target.path == "/storage/emulated/0/Android/obb") {
+                openAndroidPrivateFolder("obb")
+                return
+            }
+            if (!target.canRead()) { toast("This location is not readable by Android"); return }
+            val document = DocumentFile.fromFile(target)
+            if (document.isDirectory) {
+                root = document
+                stack.clear()
+                stack.add(document)
+                selected.clear()
+                query = ""
+                render()
+            } else {
+                val parent = target.parentFile
+                if (parent != null && parent.isDirectory) {
+                    root = DocumentFile.fromFile(parent)
+                    stack.clear()
+                    stack.add(root!!)
+                    render()
+                    openFile(document)
+                } else toast("Cannot open this file location")
+            }
+        } catch (_: Exception) {
+            toast("Invalid or inaccessible path")
+        }
     }
 
     private fun openDirectory(file: DocumentFile) {
@@ -226,9 +258,6 @@ class MainActivity : ComponentActivity() {
         page.addView(header)
         page.addView(text("STORAGE",11f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) })
         val drives = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(14),0,dp(14),0) }
-        drives.addView(storageTile("Device Root (/)", File("/"), false) {
-            openDeviceRoot()
-        }, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(10) })
         drives.addView(storageTile("Main storage",Environment.getExternalStorageDirectory(),false) {
             if (hasAllFilesAccess()) useAllFilesRoot() else if (root == null) requestAllFilesAccess()
             stack.clear(); root?.let { stack.add(it) }; render()
@@ -567,11 +596,31 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Color.rgb(211, 231, 244))
         }
         toolbar.addView(iconButton("back") { goUp() })
-        val titleBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val currentLabel = current()?.let { if (it.uri.scheme == "file") it.uri.path?.takeIf { p -> p.isNotBlank() } ?: "Storage" else it.name } ?: "Storage"
-        titleBox.addView(text(if (selected.isEmpty()) currentLabel else "${selected.size} selected", 20f, ink))
-        titleBox.addView(text(stack.joinToString("  ›  ") { it.name ?: "Storage" }, 11f, muted).apply { maxLines = 1 })
-        toolbar.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
+        val address = EditText(this).apply {
+            val currentFilePath = current()?.uri?.takeIf { it.scheme == "file" }?.path
+            val displayPath = currentFilePath ?: current()?.uri?.toString() ?: Environment.getExternalStorageDirectory().absolutePath
+            setText(if (selected.isEmpty()) displayPath else "${selected.size} selected")
+            hint = "Enter folder path"
+            textSize = 14f
+            setTextColor(ink)
+            setHintTextColor(muted)
+            setSingleLine(true)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setPadding(dp(10), dp(9), dp(10), dp(9))
+            background = rounded(Color.WHITE, Color.rgb(185, 211, 233), 12)
+            isFocusableInTouchMode = true
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO ||
+                    actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                    navigateToAddress(text.toString())
+                    true
+                } else false
+            }
+        }
+        toolbar.addView(address, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+            setMargins(dp(4), 0, dp(4), 0)
+        })
         toolbar.addView(button("⌕") {
             search.visibility = if (search.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             if (search.visibility == View.VISIBLE) search.requestFocus()
@@ -632,66 +681,73 @@ class MainActivity : ComponentActivity() {
     private fun renderItems() {
         if (!::listing.isInitialized) return
         listing.removeAllViews()
-        val folder = current()
-        if (folder == null) return
-        val all = try { folder.listFiles().toList() } catch (_: SecurityException) { emptyList() } catch (_: Exception) { emptyList() }
-        var files = all.filter { showHidden || !(it.name ?: "").startsWith(".") }
-        if (query.isNotBlank()) files = files.filter { (it.name ?: "").contains(query, true) }
-        files = when (sortMode) {
-            1 -> files.sortedBy { (it.name ?: "").lowercase(Locale.ROOT) }
-            2 -> files.sortedByDescending { it.lastModified() }
-            3 -> files.sortedByDescending { it.length() }
-            4 -> files.sortedBy { it.length() }
-            else -> files.sortedWith(compareByDescending<DocumentFile> { it.isDirectory }.thenBy { (it.name ?: "").lowercase(Locale.ROOT) })
-        }
-        selectionLabel.text = if (selected.isEmpty()) "${files.size} items" else "${selected.size} selected"
-        if (files.isEmpty()) listing.addView(text(
-            if (query.isNotEmpty()) "No matching files"
-            else if (!folder.canRead()) "Access denied or this folder is empty"
-            else "This folder is empty or access is restricted",
-            15f, muted
-        ).apply {
-            setPadding(dp(18), dp(32), 0, 0)
+        val folder = current() ?: return
+        val requestId = ++listingRequestId
+        val requestedQuery = query
+        val requestedSort = sortMode
+        val includeHidden = showHidden
+        selectionLabel.text = "Loading folder…"
+        listing.addView(text("Loading files…", 14f, muted).apply {
+            setPadding(dp(18), dp(28), dp(18), dp(18))
         })
-        files.forEach { file ->
-            val key = file.uri.toString()
-            val chosen = selected.containsKey(key)
-            val item = row().apply {
-                setPadding(dp(12), dp(7), dp(10), dp(7))
-                background = if (chosen) rounded(Color.rgb(226, 242, 250), Color.TRANSPARENT, 0) else null
-                setOnClickListener {
-                    if (selected.isNotEmpty()) toggleSelection(file)
-                    else if (file.isDirectory) openDirectory(file) else openFile(file)
+        Thread {
+            val files = try {
+                var result = folder.listFiles().toList()
+                result = result.filter { includeHidden || !(it.name ?: "").startsWith(".") }
+                if (requestedQuery.isNotBlank()) result = result.filter { (it.name ?: "").contains(requestedQuery, true) }
+                when (requestedSort) {
+                    1 -> result.sortedBy { (it.name ?: "").lowercase(Locale.ROOT) }
+                    2 -> result.sortedByDescending { if (it.isDirectory) 0L else it.lastModified() }
+                    3 -> result.sortedByDescending { if (it.isDirectory) 0L else it.length() }
+                    4 -> result.sortedBy { if (it.isDirectory) Long.MAX_VALUE else it.length() }
+                    else -> result.sortedWith(compareByDescending<DocumentFile> { it.isDirectory }.thenBy { (it.name ?: "").lowercase(Locale.ROOT) })
                 }
-                setOnLongClickListener { toggleSelection(file); true }
+            } catch (_: Exception) { emptyList() }
+            runOnUiThread {
+                if (isFinishing || requestId != listingRequestId || current()?.uri != folder.uri || !::listing.isInitialized) return@runOnUiThread
+                listing.removeAllViews()
+                selectionLabel.text = if (selected.isEmpty()) "${files.size} items" else "${selected.size} selected"
+                if (files.isEmpty()) listing.addView(text(
+                    if (requestedQuery.isNotEmpty()) "No matching files"
+                    else if (!folder.canRead()) "Access denied or this folder is empty"
+                    else "This folder is empty or access is restricted",
+                    15f, muted
+                ).apply { setPadding(dp(18), dp(32), 0, 0) })
+                files.forEach { file ->
+                    val key = file.uri.toString()
+                    val chosen = selected.containsKey(key)
+                    val item = row().apply {
+                        setPadding(dp(12), dp(7), dp(10), dp(7))
+                        background = if (chosen) rounded(Color.rgb(226, 242, 250), Color.TRANSPARENT, 0) else null
+                        setOnClickListener {
+                            if (selected.isNotEmpty()) toggleSelection(file)
+                            else if (file.isDirectory) openDirectory(file) else openFile(file)
+                        }
+                        setOnLongClickListener { toggleSelection(file); true }
+                    }
+                    val iconName = if (chosen) "selected" else if (file.isDirectory) "folder" else iconKind(file)
+                    val iconTint = if (chosen) accent else if (file.isDirectory) Color.rgb(230, 166, 67) else Color.rgb(91, 139, 183)
+                    item.addView(IconView(iconName, iconTint), LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(dp(5), 0, dp(10), 0) })
+                    val details = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(8), 0, dp(6), 0)
+                    }
+                    details.addView(text(file.name ?: "Unnamed", 16f, ink).apply { maxLines = 1 })
+                    val meta = if (file.isDirectory) "Folder" else "${sizeText(file.length())}  •  ${file.type?.substringAfter("/") ?: "File"}"
+                    details.addView(text(meta, 11f, muted).apply { maxLines = 1 })
+                    item.addView(details, LinearLayout.LayoutParams(0, dp(52), 1f))
+                    item.addView(iconButton("more") { fileMenu(file) })
+                    listing.addView(item, LinearLayout.LayoutParams(-1, dp(68)))
+                    listing.addView(View(this).apply { setBackgroundColor(Color.rgb(232, 234, 236)) }, LinearLayout.LayoutParams(-1, dp(1)))
+                }
             }
-            val iconName = if (chosen) "selected" else if (file.isDirectory) "folder" else iconKind(file)
-            val iconTint = if (chosen) accent else if (file.isDirectory) Color.rgb(230, 166, 67) else Color.rgb(91, 139, 183)
-            item.addView(IconView(iconName, iconTint), LinearLayout.LayoutParams(dp(42), dp(42)).apply {
-                setMargins(dp(5), 0, dp(10), 0)
-            })
-            val details = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), 0, dp(6), 0)
-            }
-            details.addView(text(file.name ?: "Unnamed", 16f, ink).apply { maxLines = 1 })
-            val meta = if (file.isDirectory) "${childCount(file)} items" else "${sizeText(file.length())}  •  ${file.type?.substringAfter("/") ?: "File"}"
-            details.addView(text(meta, 11f, muted).apply { maxLines = 1 })
-            item.addView(details, LinearLayout.LayoutParams(0, dp(52), 1f))
-            val date = if (file.lastModified() > 0) java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(java.util.Date(file.lastModified())) else ""
-            item.addView(text(date, 10f, muted).apply { gravity = Gravity.CENTER_VERTICAL })
-            item.addView(iconButton("more") { fileMenu(file) })
-            listing.addView(item, LinearLayout.LayoutParams(-1, dp(68)))
-            val divider = View(this).apply { setBackgroundColor(Color.rgb(232, 234, 236)) }
-            listing.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
-        }
+        }.start()
     }
 
     private fun iconFor(file: DocumentFile): String = when (file.type?.substringBefore("/") ) {
         "image" -> "🖼"; "video" -> "🎬"; "audio" -> "♫"; "text" -> "📄"; else -> "📄"
     }
-    private fun childCount(file: DocumentFile) = try { file.listFiles().size } catch (_: Exception) { 0 }
     private fun sizeText(bytes: Long): String = when {
         bytes < 1024 -> "$bytes B"
         bytes < 1048576 -> String.format(Locale.US, "%.1f KB", bytes / 1024f)
