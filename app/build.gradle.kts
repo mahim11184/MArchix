@@ -25,4 +25,8 @@ dependencies {
  implementation("androidx.activity:activity-ktx:1.10.1")
  implementation("androidx.documentfile:documentfile:1.0.1")
  implementation("androidx.core:core:1.15.0")
+ implementation("net.lingala.zip4j:zip4j:2.11.5")
+ implementation("org.apache.commons:commons-compress:1.27.1")
+ implementation("org.tukaani:xz:1.10")
+ implementation("com.github.luben:zstd-jni:1.5.6-9")
 }
