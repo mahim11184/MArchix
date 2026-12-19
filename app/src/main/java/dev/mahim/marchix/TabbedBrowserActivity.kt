@@ -229,7 +229,7 @@ class TabbedBrowserActivity : FragmentActivity() {
         const val EXTRA_START_PATH = "dev.mahim.marchix.extra.START_PATH"
     }
 
-    private inner class TabsAdapter : FragmentStateAdapter(this) {
+    private inner class TabsAdapter : FragmentStateAdapter(this@TabbedBrowserActivity) {
         private val activeFragments = mutableMapOf<Long, FileListFragment>()
         override fun getItemCount(): Int = sessions.size
         override fun getItemId(position: Int): Long = sessions[position].id
