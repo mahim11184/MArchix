@@ -18,7 +18,7 @@ class ApkToolkitScreen(private val activity: Activity, private val onBack: () ->
         private const val PICK_APK = 7101
         private const val PICK_KEYSTORE = 7102
         private const val SAVE_APK = 7103
-        private const val SAVE_KEYSTORE = 7104
+        private const val SAVE_KEYSTORE = 7104\n        private const val SAVE_IDSIG = 7105
         private const val DEBUG_ALIAS = "marchix-test"
         private const val DEBUG_PASSWORD = "MArchix-Test-Only-2026"
     }
@@ -86,7 +86,7 @@ class ApkToolkitScreen(private val activity: Activity, private val onBack: () ->
                     Toast.makeText(activity, "Signed APK saved", Toast.LENGTH_LONG).show()
                 } catch (e: Exception) { error(e) }
             }
-            SAVE_KEYSTORE -> {
+            SAVE_IDSIG -> {\n                val source = signedOutput?.let { File(it.absolutePath + ".idsig") } ?: return\n                try {\n                    activity.contentResolver.openOutputStream(uri, "w")?.use { output -> source.inputStream().use { it.copyTo(output) } }\n                        ?: throw IllegalStateException("Cannot write V4 sidecar")\n                    Toast.makeText(activity, "V4 sidecar saved", Toast.LENGTH_LONG).show()\n                } catch (e: Exception) { error(e) }\n            }\n            SAVE_KEYSTORE -> {
                 val source = generatedKeystore ?: return
                 try {
                     activity.contentResolver.openOutputStream(uri, "w")?.use { output -> source.inputStream().use { it.copyTo(output) } }
@@ -223,7 +223,7 @@ class ApkToolkitScreen(private val activity: Activity, private val onBack: () ->
         }
         activity.startActivityForResult(intent, SAVE_APK)
     }
-    private fun exportKeystore() {
+    private fun saveIdsig() {\n        val source = signedOutput?.let { File(it.absolutePath + ".idsig") } ?: return toast("No V4 sidecar found")\n        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {\n            addCategory(Intent.CATEGORY_OPENABLE); type = "application/octet-stream"\n            putExtra(Intent.EXTRA_TITLE, "MArchix-signed.apk.idsig")\n        }\n        activity.startActivityForResult(intent, SAVE_IDSIG)\n    }\n    private fun exportKeystore() {
         val file = generatedKeystore ?: return toast("Generate a keystore first")
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE); type = "application/octet-stream"
