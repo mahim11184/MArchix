@@ -283,24 +283,7 @@ class MainActivity : ComponentActivity() {
         setContentView(frame)
     }
 
-    private fun openStorageCleanup() {
-        try {
-            val intent = if (Build.VERSION.SDK_INT >= 29) {
-                Intent(android.os.storage.StorageManager.ACTION_MANAGE_STORAGE)
-            } else {
-                Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
-            }
-            startActivity(intent)
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
-            } catch (_: Exception) {
-                toast("Open Android Settings → Storage to free up space")
-            }
-        }
-    }
-
-    private fun removableStorageRoots(): List<File> {
+    private fun openStorageCleanup() {\n        setContentView(StorageCleanerScreen(this) { render() }.createView())\n    }\n\n    private fun removableStorageRoots(): List<File> {
         if (Build.VERSION.SDK_INT < 21) return emptyList()
         return getExternalFilesDirs(null).orEmpty().filterNotNull().mapNotNull { appDir ->
             try {
