@@ -976,7 +976,7 @@ class MainActivity : ComponentActivity() {
         actions.add("Select")
         if (!ro) actions.addAll(listOf("Rename", "Cut", "Delete"))
         actions.addAll(listOf("Copy", "Share", "Details"))
-        if (!file.isDirectory && file.name?.endsWith(".zip", true) == true) actions.add("Extract here")
+        if (!file.isDirectory && listOf("zip","zipx","apk","apks","xapk").contains(extension(file))) actions.add("Extract here")
         AlertDialog.Builder(this).setTitle(file.name).setItems(actions.toTypedArray()) { _, which ->
             when (actions[which]) {
                 "Open" -> if (file.isDirectory) openDirectory(file) else openFile(file)
@@ -988,7 +988,7 @@ class MainActivity : ComponentActivity() {
                 "Delete" -> confirmDelete(listOf(file))
                 "Share" -> share(file)
                 "Details" -> details(file)
-                "Extract here" -> extractZip(file, current()!!)
+                "Extract here" -> extractZipWithEngine(file, current()!!)
             }
         }.show()
     }
@@ -1253,6 +1253,42 @@ class MainActivity : ComponentActivity() {
             zip.closeEntry()
         }
     }
+    private fun extractZipWithEngine(archive: DocumentFile, destination: DocumentFile) {
+        val progress = android.app.ProgressDialog(this).apply {
+            setTitle("Extracting archive"); setMessage("Preparing…"); setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL)
+            isIndeterminate = true; setCancelable(true); setButton(android.app.ProgressDialog.BUTTON_NEGATIVE, "Cancel") { _, _ -> cancelled = true }
+        }
+        cancelled = false
+        progress.show()
+        Thread {
+            try {
+                ArchiveEngine(contentResolver, cacheDir).extractZip(archive.uri, destination, null,
+                    progress = { p -> runOnUiThread { progress.isIndeterminate = false; progress.max = 100; progress.progress = ((p.bytes * 100L) / p.totalBytes.coerceAtLeast(1L)).toInt(); progress.setMessage(p.current + " • " + sizeText(p.bytes)) } },
+                    cancelled = { cancelled })
+                runOnUiThread { progress.dismiss(); renderItems(); toast("Archive extracted") }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    progress.dismiss()
+                    val password = EditText(this).apply { hint = "Archive password"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
+                    AlertDialog.Builder(this).setTitle("Extraction failed").setMessage(e.message ?: "The archive may be encrypted or unsupported.")
+                        .setView(password).setNegativeButton("Close", null).setPositiveButton("Try password") { _, _ ->
+                            val chars = password.text.toString().toCharArray()
+                            Thread {
+                                try {
+                                    ArchiveEngine(contentResolver, cacheDir).extractZip(archive.uri, destination, chars,
+                                        progress = { p -> runOnUiThread { progress.setMessage(p.current + " • " + sizeText(p.bytes)) } },
+                                        cancelled = { cancelled })
+                                    runOnUiThread { renderItems(); toast("Archive extracted") }
+                                } catch (failure: Exception) { runOnUiThread { toast("Extraction failed: " + (failure.message ?: "Wrong password or unsupported archive")) } }
+                                finally { chars.fill('\u0000') }
+                            }.start()
+                        }.show()
+                }
+            }
+        }.start()
+    }
+    @Volatile private var cancelled = false
+
     private fun extractZip(archive: DocumentFile, destination: DocumentFile) {
         try {
             openInput(archive).use { raw ->
