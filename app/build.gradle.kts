@@ -19,7 +19,8 @@ android {
   }
  }
  compileOptions { sourceCompatibility=JavaVersion.VERSION_17; targetCompatibility=JavaVersion.VERSION_17 }
- kotlinOptions { jvmTarget="17" }\n packaging { resources { excludes += setOf("META-INF/versions/**", "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA") } }
+ kotlinOptions { jvmTarget="17" }
+ packaging { resources { excludes += setOf("META-INF/versions/**", "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA") } }
 }
 dependencies {
  implementation("androidx.activity:activity-ktx:1.10.1")
