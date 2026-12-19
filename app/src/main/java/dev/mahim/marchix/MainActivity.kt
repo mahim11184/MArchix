@@ -862,6 +862,9 @@ class MainActivity : ComponentActivity() {
         addMenu("eye","Show hidden files") { showHidden=!showHidden; renderItems() }
         addMenu("grid","Switch view") { gridMode=!gridMode; renderItems() }
         addMenu("folder","Create new") { createMenu() }
+        addMenu("edit","Editors & File Tools") {
+            startActivity(Intent(this, ToolsActivity::class.java))
+        }
         addMenu("archive","APK Toolkit") {
             apkToolkitOpen = true
             apkToolkitScreen = ApkToolkitScreen(this) { apkToolkitOpen = false; apkToolkitScreen = null; render() }
