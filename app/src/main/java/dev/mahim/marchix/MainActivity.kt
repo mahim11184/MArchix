@@ -1016,7 +1016,7 @@ class MainActivity : ComponentActivity() {
             ZipInputStream(BufferedInputStream(openInput(file) ?: throw Exception("Cannot read archive"))).use { zip ->
                 var entry = zip.nextEntry
                 while (entry != null) {
-                    val clean = entry.name.replace(String(charArrayOf(92)), "/")
+                    val clean = entry.name.replace('\\', '/')
                     val parts = clean.split("/").filter { it.isNotBlank() && it != "." }
                     if (parts.isNotEmpty() && parts.none { it == ".." }) {
                         val target = File(canonicalRoot, parts.joinToString(File.separator)).canonicalFile
