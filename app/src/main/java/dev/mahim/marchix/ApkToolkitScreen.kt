@@ -51,6 +51,7 @@ class ApkToolkitScreen(private val activity: Activity, private val onBack: () ->
         selectedLabel.setPadding(18, 16, 18, 12)
         root.addView(selectedLabel)
         action("Choose APK") { pick(PICK_APK, "application/vnd.android.package-archive") }
+        action("Cancel current job") { jobs.cancel(); log("Cancellation requested.") }
         action("Inspect APK • metadata + signatures") { inspect() }
         action("Sign with built-in test key") { signWithDebugKey() }
         action("Sign with custom JKS / BKS") { pick(PICK_KEYSTORE, "*/*") }
