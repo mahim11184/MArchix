@@ -802,6 +802,7 @@ class MainActivity : ComponentActivity() {
     private fun showHome() { stack.clear(); render() }
     @Deprecated("Back navigation")
     override fun onBackPressed() {
+        if (apkToolkitOpen) { apkToolkitOpen = false; apkToolkitScreen = null; render(); return }
         if (viewerOpen) { viewerOpen = false; render(); return }
         if (selected.isNotEmpty()) { selected.clear(); renderItems() }
         else if (query.isNotEmpty()) { query = ""; search.setText(""); }
