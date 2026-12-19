@@ -8,6 +8,9 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
+import android.text.InputType
+import android.app.AlertDialog
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -70,6 +73,7 @@ class FileListFragment : Fragment() {
         actions.addView(actionButton("Cut") { copySelection(true) }, LinearLayout.LayoutParams(0, -2, 1f))
         actions.addView(actionButton("Select all") { selectAll() }, LinearLayout.LayoutParams(0, -2, 1f))
         actions.addView(actionButton("Refresh") { refresh() }, LinearLayout.LayoutParams(0, -2, 1f))
+        actions.addView(actionButton("Extract →") { extractSelectedToOtherTab() }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(actions)
         recycler = RecyclerView(context).apply { layoutManager = LinearLayoutManager(context) }
         adapter = NodeAdapter(
@@ -225,6 +229,61 @@ class FileListFragment : Fragment() {
             chosen.map { TabClipboardItem(it.uri, it.name, it.directory) }, move
         )
         Toast.makeText(requireContext(), if (move) "Ready to move in another tab" else "Ready to paste in another tab", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun extractSelectedToOtherTab() {
+        val host = activity as? TabbedBrowserActivity ?: return
+        val state = session() ?: return
+        val chosen = adapter.items.filter { state.selectedPaths.contains(it.uri) && !it.directory && it.name.lowercase().endsWith(".zip") }
+        if (chosen.size != 1) {
+            Toast.makeText(requireContext(), "Select one ZIP archive", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val target = host.otherTabTarget(sessionId)
+        if (target == null) {
+            Toast.makeText(requireContext(), "Open a second tab first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val archive = chosen.first()
+        val appContext = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val failure = withContext(Dispatchers.IO) {
+                runCatching { ArchiveExtractToTab.extractZip(appContext, archive.uri, target.second) }.exceptionOrNull()
+            }
+            if (failure == null) {
+                host.refreshTab(target.first)
+                Toast.makeText(requireContext(), "Extracted to the other tab", Toast.LENGTH_LONG).show()
+            } else {
+                promptZipPassword(archive, target.first, target.second, failure)
+            }
+        }
+    }
+
+    private fun promptZipPassword(archive: TabFileNode, targetId: Long, destination: String, cause: Throwable) {
+        val input = EditText(requireContext()).apply {
+            hint = "Password (leave blank if not encrypted)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle("ZIP extraction failed")
+            .setMessage("The archive may be password-protected. Try its password.")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Retry") { _, _ ->
+                val password = input.text?.toString().orEmpty()
+                val appContext = requireContext().applicationContext
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val error = withContext(Dispatchers.IO) {
+                        runCatching { ArchiveExtractToTab.extractZip(appContext, archive.uri, destination, password) }.exceptionOrNull()
+                    }
+                    if (error == null) {
+                        (activity as? TabbedBrowserActivity)?.refreshTab(targetId)
+                        Toast.makeText(requireContext(), "Extracted to the other tab", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(requireContext(), error.message ?: "Could not extract ZIP", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }.show()
     }
 
     private fun refresh() {
