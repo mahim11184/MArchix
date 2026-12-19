@@ -204,6 +204,19 @@ class TabbedBrowserActivity : FragmentActivity() {
     internal fun activeSession(): TabSession? = sessions.getOrNull(pager.currentItem)
     internal fun clipboardPayload(): TabClipboardPayload? = clipboardViewModel.payload.value
 
+    internal fun otherTabTarget(sourceSessionId: Long): Pair<Long, String>? {
+        if (sessions.size < 2) return null
+        val index = sessions.indexOfFirst { it.id == sourceSessionId }
+        if (index < 0) return null
+        val target = sessions[(index + 1) % sessions.size]
+        return target.id to target.currentPath
+    }
+
+    internal fun refreshTab(sessionId: Long) {
+        val index = sessions.indexOfFirst { it.id == sessionId }
+        if (index >= 0) adapter.fragmentAt(index)?.reload()
+    }
+
     internal fun onTabSessionChanged(session: TabSession) {
         saveTabs()
         val position = sessions.indexOfFirst { it.id == session.id }
