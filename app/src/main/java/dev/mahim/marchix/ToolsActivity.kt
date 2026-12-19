@@ -43,6 +43,9 @@ class ToolsActivity : ComponentActivity() {
     private var applyingHistory = false
     private var hexUri: Uri? = null
     private var hexChannel: FileChannel? = null
+    private var hexWriteChannel: FileChannel? = null
+    private var hexReadPfd: android.os.ParcelFileDescriptor? = null
+    private var hexWritePfd: android.os.ParcelFileDescriptor? = null
     private var hexOffset = 0L
     private var hexLength = 0L
     private val hexPageSize = 256
@@ -175,10 +178,16 @@ class ToolsActivity : ComponentActivity() {
 
     private fun chooseEncoding(charset: Charset) {
         val uri = editUri ?: return
-        val current = editor?.text?.toString().orEmpty()
         encoding = charset
-        // Changing encoding affects how the original bytes are decoded; retain current edits.
-        toast("Save encoding: ${charset.name()}")
+        try {
+            val decoded = readText(uri, charset)
+            applyingHistory = true
+            editor?.setText(decoded)
+            editor?.setSelection(decoded.length)
+            applyingHistory = false
+            undo.clear(); redo.clear()
+            toast("Loaded as ${charset.name()}")
+        } catch (e: Exception) { toast("Encoding change failed: ${e.message}") }
     }
 
     private fun history(redoAction: Boolean) {
@@ -205,13 +214,17 @@ class ToolsActivity : ComponentActivity() {
 
     private fun openHex(uri: Uri) {
         closeHex()
-        val pfd = try { contentResolver.openFileDescriptor(uri, "rw") } catch (_: Exception) { null }
-            ?: run { toast("This file provider does not support random-access editing"); return }
+        val readPfd = try { contentResolver.openFileDescriptor(uri, "r") } catch (_: Exception) { null }
+            ?: run { toast("This provider does not support random-access reading"); return }
+        val writePfd = try { contentResolver.openFileDescriptor(uri, "rw") } catch (_: Exception) { null }
+            ?: run { readPfd.close(); toast("This provider does not support random-access writing"); return }
         try {
-            val fd = pfd.fileDescriptor
-            val input = java.io.FileInputStream(fd)
-            val channel = input.channel
+            val channel = java.io.FileInputStream(readPfd.fileDescriptor).channel
+            val writeChannel = java.io.FileOutputStream(writePfd.fileDescriptor).channel
+            hexReadPfd = readPfd
+            hexWritePfd = writePfd
             hexChannel = channel
+            hexWriteChannel = writeChannel
             hexUri = uri
             hexLength = channel.size()
             hexOffset = 0
@@ -255,12 +268,11 @@ class ToolsActivity : ComponentActivity() {
             controls.addView(smallButton("Patch") { patchHex(renderPage) }, LinearLayout.LayoutParams(0, -2, 1f))
             root.addView(controls)
             renderPage()
-            pfd.close()
-        } catch (e: Exception) { try { pfd.close() } catch (_: Exception) {}; closeHex(); toast("Hex open failed: ${e.message}") }
+        } catch (e: Exception) { try { readPfd.close() } catch (_: Exception) {}; try { writePfd.close() } catch (_: Exception) {}; closeHex(); toast("Hex open failed: ${e.message}") }
     }
 
     private fun patchHex(refresh: () -> Unit) {
-        val channel = hexChannel ?: return
+        val channel = hexWriteChannel ?: return
         val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 8, 20, 0) }
         val offset = EditText(this).apply { hint = "Offset (hex), e.g. 10"; setSingleLine(true) }
         val bytes = EditText(this).apply { hint = "Bytes, e.g. DE AD BE EF"; setSingleLine(true) }
@@ -277,7 +289,13 @@ class ToolsActivity : ComponentActivity() {
             }.setNegativeButton("Cancel", null).show()
     }
 
-    private fun closeHex() { try { hexChannel?.close() } catch (_: Exception) {}; hexChannel = null }
+    private fun closeHex() {
+        try { hexChannel?.close() } catch (_: Exception) {}
+        try { hexWriteChannel?.close() } catch (_: Exception) {}
+        try { hexReadPfd?.close() } catch (_: Exception) {}
+        try { hexWritePfd?.close() } catch (_: Exception) {}
+        hexChannel = null; hexWriteChannel = null; hexReadPfd = null; hexWritePfd = null
+    }
 
     private fun calculateHashes(uri: Uri) {
         base("Hash Calculator • ${displayName(uri)}")
