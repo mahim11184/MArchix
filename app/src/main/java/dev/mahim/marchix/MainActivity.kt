@@ -83,23 +83,39 @@ class MainActivity : ComponentActivity() {
                 toast("The folder picker did not return a folder")
                 return@registerForActivityResult
             }
-            val requestedFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            val grantedFlags = (returnedIntent.flags and requestedFlags) and requestedFlags
-            if (grantedFlags == 0) {
-                toast("Android did not grant folder access")
-                return@registerForActivityResult
-            }
+            val folderName = if (key == PREF_ANDROID_DATA_URI) "data" else "obb"
+            val expectedId = "primary:Android/$folderName"
             try {
+                val selectedId = DocumentsContract.getTreeDocumentId(treeUri)
+                if (!selectedId.equals(expectedId, ignoreCase = true)) {
+                    toast("Please select the Android/$folderName folder itself")
+                    return@registerForActivityResult
+                }
+                val requestedFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                val grantedFlags = returnedIntent.flags and requestedFlags
+                if ((grantedFlags and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
+                    toast("Android did not grant read access")
+                    return@registerForActivityResult
+                }
                 contentResolver.takePersistableUriPermission(treeUri, grantedFlags)
                 prefs.edit().putString(key, treeUri.toString()).apply()
-                val label = if (key == PREF_ANDROID_DATA_URI) "Android/data" else "Android/obb"
-                val access = if (grantedFlags == requestedFlags) "read and write" else "limited"
-                toast("$label access granted ($access)")
-                if (::page.isInitialized) settings()
+                val folder = DocumentFile.fromTreeUri(this, treeUri)
+                if (folder == null || !folder.exists()) {
+                    prefs.edit().remove(key).apply()
+                    toast("Android granted access, but MArchix could not open the folder")
+                    return@registerForActivityResult
+                }
+                root = folder
+                stack.clear()
+                stack.add(folder)
+                selected.clear()
+                query = ""
+                toast("Android/$folderName opened")
+                render()
             } catch (_: SecurityException) {
                 toast("Could not keep permission for this folder")
             } catch (_: Exception) {
-                toast("Could not save folder access")
+                toast("Could not save or open this folder")
             }
         }
         animationsEnabled = prefs.getBoolean("animations", true)
@@ -455,7 +471,7 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 putExtra(
                     DocumentsContract.EXTRA_INITIAL_URI,
-                    DocumentsContract.buildTreeDocumentUri(
+                    DocumentsContract.buildDocumentUri(
                         "com.android.externalstorage.documents",
                         documentId
                     )
@@ -824,14 +840,14 @@ class MainActivity : ComponentActivity() {
         val dataGranted = hasPersistedFolderPermission(PREF_ANDROID_DATA_URI)
         val obbGranted = hasPersistedFolderPermission(PREF_ANDROID_OBB_URI)
         setting(
-            "Grant Android/data Access",
-            if (dataGranted) "Folder permission saved" else "Choose Android/data in the system picker",
-            onClick = { requestAndroidFolderAccess("data") }
+            "Android/data",
+            if (dataGranted) "Permission saved • Tap to browse or change access" else "Grant access using Android's folder picker",
+            onClick = { openAndroidPrivateFolder("data") }
         )
         setting(
-            "Grant Android/obb Access",
-            if (obbGranted) "Folder permission saved" else "Choose Android/obb in the system picker",
-            onClick = { requestAndroidFolderAccess("obb") }
+            "Android/obb",
+            if (obbGranted) "Permission saved • Tap to browse or change access" else "Grant access using Android's folder picker",
+            onClick = { openAndroidPrivateFolder("obb") }
         )
         val sorts=arrayOf("Folders first, name","Name A–Z","Modified (newest)","Size (largest)","Size (smallest)")
         setting("Default sorting",sorts[sortMode],onClick={sortMenu()})
