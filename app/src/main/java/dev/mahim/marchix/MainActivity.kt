@@ -157,6 +157,7 @@ class MainActivity : ComponentActivity() {
         }
         try {
             val target = File(value).canonicalFile
+            if (target.path == "/") { toast("Device root browsing is disabled"); return }
             if (!target.exists()) { toast("Path does not exist"); return }
             if (target.path == "/storage/emulated/0/Android/data") {
                 openAndroidPrivateFolder("data")
