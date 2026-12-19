@@ -73,7 +73,8 @@ class TabbedBrowserActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         val storageRoot = Environment.getExternalStorageDirectory().absolutePath
         sessions = TabSessionStore.load(this, storageRoot)
-        intent.getStringExtra(EXTRA_START_PATH)?.takeIf { it.isNotBlank() }?.let { start ->
+        val hasSavedTabs = getSharedPreferences("marchix_tab_browser", MODE_PRIVATE).contains("open_tabs")
+        if (!hasSavedTabs) intent.getStringExtra(EXTRA_START_PATH)?.takeIf { it.isNotBlank() }?.let { start ->
             sessions[0].paths.clear()
             sessions[0].paths.add(start)
         }
