@@ -7,23 +7,68 @@ import android.os.storage.StorageManager
 import java.io.File
 import java.util.Locale
 
-class SmartDirectoryResolver(private val context:Context) {
- private val names=listOf("acct","apex","bin","config","d","data","dev","etc","mnt","odm","oem","proc","product","sbin","sdcard","storage","sys","system","system_ext","vendor")
- fun list(path:String):List<FileEntry> {
-  val p=try{File(path).canonicalPath}catch(_:Exception){path}
-  val actual=try{File(p).listFiles()}catch(_:Exception){null}
-  if(actual!=null)return actual.map{FileEntry(it.name,it.path,it.isDirectory,EntrySource.STANDARD_FILE,size=if(it.isFile)it.length() else 0L,lastModified=it.lastModified(),subtitle=if(it.isDirectory)"Folder" else "File")}.sortedWith(compareByDescending<FileEntry>{it.isDirectory}.thenBy{it.name.lowercase(Locale.ROOT)})
-  if(p=="/")return names.mapNotNull{File("/"+it).takeIf{f->f.exists()&&f.isDirectory}?.let{f->virtual(f,"System directory")}}
-  if(p=="/data")return listOf("/data/app","/data/local").map(::File).filter{it.exists()&&it.isDirectory}.map{virtual(it,"Restricted directory")}
-  if(p=="/data/local")return listOf(File("/data/local/tmp")).filter{it.exists()&&it.isDirectory}.map{virtual(it,"Temporary directory")}
-  if(p=="/data/app")return packageEntries()
-  if(p.startsWith("/data/app/"))return packageEntries().flatMap{outer->try{context.packageManager.getInstalledApplications(PackageManager.GET_META_DATA).mapNotNull{a->val src=a.sourceDir?:return@mapNotNull null;val pkg=File(src).parentFile?:return@mapNotNull null;val parent=pkg.parentFile?:return@mapNotNull null;if(parent.canonicalPath==p)FileEntry(pkg.name,pkg.path,true,EntrySource.PACKAGE_MANAGER_NODE,subtitle=a.loadLabel(context.packageManager).toString(),customIcon=a.loadIcon(context.packageManager),isReadOnly=true)else null}}catch(_:Exception){emptyList()}}.distinctBy{it.path}
-  if(p=="/storage")return storageEntries()
-  if(p=="/storage/emulated")return listOf(File("/storage/emulated/0")).filter{it.exists()&&it.isDirectory}.map{virtual(it,"Primary storage")}
-  if(p=="/mnt")return try{File("/proc/mounts").readLines().mapNotNull{line->val m=line.split(Regex("\\s+" )).getOrNull(1)?:return@mapNotNull null;if(m.startsWith("/mnt/")){val f=File(m);if(f.exists()&&f.isDirectory)virtual(f,"Mounted filesystem")else null}else null}.distinctBy{it.path}}catch(_:Exception){emptyList()}
-  return emptyList()
- }
- private fun packageEntries():List<FileEntry> = try{context.packageManager.getInstalledApplications(PackageManager.GET_META_DATA).mapNotNull{a->val src=a.sourceDir?:return@mapNotNull null;if(!src.startsWith("/data/app/"))return@mapNotNull null;val pkg=File(src).parentFile?:return@mapNotNull null;val outer=pkg.parentFile?:return@mapNotNull null;val path=if(outer.path=="/data/app")pkg.path else outer.path;FileEntry(File(path).name,path,true,EntrySource.PACKAGE_MANAGER_NODE,subtitle=a.loadLabel(context.packageManager).toString(),customIcon=a.loadIcon(context.packageManager),isReadOnly=true)}.distinctBy{it.path}.sortedBy{it.name.lowercase(Locale.ROOT)}}catch(_:Exception){emptyList()}
- private fun storageEntries():List<FileEntry>{val map=linkedMapOf<String,String>();fun add(f:File?,s:String){if(f!=null&&f.exists()&&f.isDirectory)map.putIfAbsent(f.path,s)};add(File("/storage/emulated"),"Emulated storage");try{if(Build.VERSION.SDK_INT>=30)context.getSystemService(StorageManager::class.java)?.storageVolumes?.forEach{add(it.directory,if(it.isRemovable)"Removable storage" else "Storage volume")}}catch(_:Exception){};try{context.getExternalFilesDirs(null).filterNotNull().forEach{d->var f:File?=d;repeat(4){f=f?.parentFile};add(f,"External storage")}}catch(_:Exception){};return map.map{(p,s)->virtual(File(p),s)}}
- private fun virtual(f:File,s:String)=FileEntry(f.name,f.path,true,EntrySource.VIRTUAL_NODE,subtitle=s,isReadOnly=true)
+/** Direct File.listFiles first; virtual entries are returned only when it is null. */
+class SmartDirectoryResolver(private val context: Context) {
+    private val rootNames = listOf("data", "etc", "mnt", "proc", "product", "sdcard", "storage", "system", "system_ext", "vendor")
+
+    fun list(path: String): List<FileEntry> {
+        val p = try { File(path).canonicalPath } catch (_: Exception) { path }
+        val direct = try { File(p).listFiles() } catch (_: SecurityException) { null } catch (_: Exception) { null }
+        if (direct != null) return direct.map(::fromFile).sortedWith(compareByDescending<FileEntry> { it.isDirectory }.thenBy { it.name.lowercase(Locale.ROOT) })
+        return when (p) {
+            "/" -> rootNames.mapNotNull { name -> File("/$name").takeIf { it.exists() }?.let { virtual(it, "System directory") } }
+            "/data" -> listOf("/data/app", "/data/local/tmp").map(::File).filter { it.exists() }.map { virtual(it, "Restricted directory") }
+            "/data/local" -> listOf(File("/data/local/tmp")).filter { it.exists() }.map { virtual(it, "Temporary directory") }
+            "/data/app" -> installedApps()
+            "/storage" -> storageVolumes()
+            "/storage/emulated" -> listOf(File("/storage/emulated/0")).filter { it.exists() }.map { virtual(it, "Internal Storage") }
+            "/mnt" -> mountedPaths()
+            else -> emptyList()
+        }
+    }
+
+    private fun fromFile(f: File) = FileEntry(f.name.ifBlank { f.path }, f.path, f.isDirectory, EntrySource.STANDARD_FILE, size = if (f.isFile) f.length() else 0L, lastModified = f.lastModified(), subtitle = if (f.isDirectory) "Folder" else "File", isReadOnly = protected(f.path))
+
+    @Suppress("DEPRECATION")
+    private fun installedApps(): List<FileEntry> = try {
+        context.packageManager.getInstalledApplications(0).mapNotNull { app ->
+            val source = app.sourceDir?.let(::File) ?: return@mapNotNull null
+            if (!source.path.startsWith("/data/app/")) return@mapNotNull null
+            val packageDir = source.parentFile ?: return@mapNotNull null
+            val label = try { app.loadLabel(context.packageManager).toString() } catch (_: Exception) { app.packageName }
+            FileEntry(packageDir.name, packageDir.path, true, EntrySource.PACKAGE_MANAGER_NODE, subtitle = "$label • ${app.packageName}", customIcon = try { app.loadIcon(context.packageManager) } catch (_: Exception) { null }, isReadOnly = true)
+        }.distinctBy { it.path }.sortedBy { it.subtitle?.lowercase(Locale.ROOT) }
+    } catch (_: Exception) { emptyList() }
+
+    private fun storageVolumes(): List<FileEntry> {
+        val found = linkedMapOf<String, String>()
+        fun add(f: File?, label: String) { if (f != null && f.exists() && f.isDirectory) found.putIfAbsent(f.path, label) }
+        add(File("/storage/emulated"), "Emulated storage")
+        try {
+            if (Build.VERSION.SDK_INT >= 30) context.getSystemService(StorageManager::class.java)?.storageVolumes?.forEach { v ->
+                add(v.directory, if (v.isRemovable) "External SD card" else "Storage volume")
+            }
+        } catch (_: Exception) { }
+        try {
+            context.getExternalFilesDirs(null).filterNotNull().forEach { appDir ->
+                var volume: File? = appDir
+                repeat(4) { volume = volume?.parentFile }
+                add(volume, "External storage")
+            }
+        } catch (_: Exception) { }
+        return found.map { (path, label) -> virtual(File(path), label) }
+    }
+
+    private fun mountedPaths(): List<FileEntry> {
+        val found = linkedMapOf<String, FileEntry>()
+        try { File("/proc/mounts").useLines { lines -> lines.forEach { line ->
+            val mount = line.split(Regex("\\s+")).getOrNull(1) ?: return@forEach
+            if (mount.startsWith("/mnt/")) { val f = File(mount); if (f.exists() && f.isDirectory) found.putIfAbsent(f.path, virtual(f, "Mounted filesystem")) }
+        } } } catch (_: Exception) { }
+        if (found.isEmpty()) listOf("/mnt/sdcard", "/mnt/media_rw", "/mnt/vendor").forEach { p -> File(p).takeIf { it.exists() }?.let { found.putIfAbsent(p, virtual(it, "Mount point")) } }
+        return found.values.toList()
+    }
+
+    private fun virtual(f: File, subtitle: String) = FileEntry(f.name.ifBlank { f.path }, f.path, true, EntrySource.VIRTUAL_NODE, subtitle = subtitle, isReadOnly = true)
+    private fun protected(path: String) = listOf("/system", "/system_ext", "/vendor", "/product", "/etc", "/proc", "/data/app").any { path == it || path.startsWith("$it/") }
 }
