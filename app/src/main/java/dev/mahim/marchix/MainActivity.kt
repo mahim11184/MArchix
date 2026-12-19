@@ -131,6 +131,34 @@ class MainActivity : ComponentActivity() {
         prefs.edit().remove("root_uri").apply()
     }
 
+    // Browse the real filesystem root with the app's existing OS-granted access.
+    // This does not elevate privileges; protected directories naturally return no children.
+    private fun openDeviceRoot() {
+        root = DocumentFile.fromFile(File("/"))
+        stack.clear()
+        root?.let { stack.add(it) }
+        selected.clear()
+        query = ""
+        render()
+    }
+
+    private fun openDirectory(file: DocumentFile) {
+        val path = try { File(file.uri.path ?: "").canonicalPath } catch (_: Exception) { "" }
+        when {
+            path == "/storage/emulated/0/Android/data" -> {
+                openAndroidPrivateFolder("data")
+                return
+            }
+            path == "/storage/emulated/0/Android/obb" -> {
+                openAndroidPrivateFolder("obb")
+                return
+            }
+        }
+        stack.add(file)
+        query = ""
+        render()
+    }
+
     private fun requestAllFilesAccess() {
         if (Build.VERSION.SDK_INT < 30) { chooseFolder(); return }
         if (Environment.isExternalStorageManager()) { useAllFilesRoot(); render(); return }
@@ -182,6 +210,9 @@ class MainActivity : ComponentActivity() {
         page.addView(header)
         page.addView(text("STORAGE",11f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) })
         val drives = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(14),0,dp(14),0) }
+        drives.addView(storageTile("Device Root (/)", File("/"), false) {
+            openDeviceRoot()
+        }, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(10) })
         drives.addView(storageTile("Main storage",Environment.getExternalStorageDirectory(),false) {
             if (hasAllFilesAccess()) useAllFilesRoot() else if (root == null) requestAllFilesAccess()
             stack.clear(); root?.let { stack.add(it) }; render()
@@ -382,6 +413,13 @@ class MainActivity : ComponentActivity() {
         render()
     }
 
+    private fun hasPersistedFolderPermission(key: String): Boolean {
+        val uri = prefs.getString(key, null)?.let(Uri::parse) ?: return false
+        return contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isReadPermission
+        }
+    }
+
     private fun openAndroidPrivateFolder(folderName: String) {
         val key = if (folderName == "data") PREF_ANDROID_DATA_URI else PREF_ANDROID_OBB_URI
         val savedUri = prefs.getString(key, null)?.let(Uri::parse)
@@ -514,7 +552,8 @@ class MainActivity : ComponentActivity() {
         }
         toolbar.addView(iconButton("back") { goUp() })
         val titleBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titleBox.addView(text(if (selected.isEmpty()) "${current()?.name ?: "Storage"}" else "${selected.size} selected", 20f, ink))
+        val currentLabel = current()?.let { if (it.uri.scheme == "file") it.uri.path?.takeIf { p -> p.isNotBlank() } ?: "Storage" else it.name } ?: "Storage"
+        titleBox.addView(text(if (selected.isEmpty()) currentLabel else "${selected.size} selected", 20f, ink))
         titleBox.addView(text(stack.joinToString("  ›  ") { it.name ?: "Storage" }, 11f, muted).apply { maxLines = 1 })
         toolbar.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
         toolbar.addView(button("⌕") {
@@ -579,7 +618,7 @@ class MainActivity : ComponentActivity() {
         listing.removeAllViews()
         val folder = current()
         if (folder == null) return
-        val all = try { folder.listFiles().toList() } catch (_: Exception) { emptyList() }
+        val all = try { folder.listFiles().toList() } catch (_: SecurityException) { emptyList() } catch (_: Exception) { emptyList() }
         var files = all.filter { showHidden || !(it.name ?: "").startsWith(".") }
         if (query.isNotBlank()) files = files.filter { (it.name ?: "").contains(query, true) }
         files = when (sortMode) {
@@ -590,7 +629,12 @@ class MainActivity : ComponentActivity() {
             else -> files.sortedWith(compareByDescending<DocumentFile> { it.isDirectory }.thenBy { (it.name ?: "").lowercase(Locale.ROOT) })
         }
         selectionLabel.text = if (selected.isEmpty()) "${files.size} items" else "${selected.size} selected"
-        if (files.isEmpty()) listing.addView(text(if (query.isEmpty()) "This folder is empty" else "No matching files", 15f, muted).apply {
+        if (files.isEmpty()) listing.addView(text(
+            if (query.isNotEmpty()) "No matching files"
+            else if (!folder.canRead()) "Access denied or this folder is empty"
+            else "This folder is empty or access is restricted",
+            15f, muted
+        ).apply {
             setPadding(dp(18), dp(32), 0, 0)
         })
         files.forEach { file ->
@@ -601,7 +645,7 @@ class MainActivity : ComponentActivity() {
                 background = if (chosen) rounded(Color.rgb(226, 242, 250), Color.TRANSPARENT, 0) else null
                 setOnClickListener {
                     if (selected.isNotEmpty()) toggleSelection(file)
-                    else if (file.isDirectory) { stack.add(file); query = ""; render() } else openFile(file)
+                    else if (file.isDirectory) openDirectory(file) else openFile(file)
                 }
                 setOnLongClickListener { toggleSelection(file); true }
             }
@@ -777,8 +821,8 @@ class MainActivity : ComponentActivity() {
         setting("Storage access",if(hasAllFilesAccess())"All files access is enabled" else "Grant access to shared storage",onClick={requestAllFilesAccess()})
         setting("Choose storage folder","Use Android's folder picker",onClick={chooseFolder()})
         section("ANDROID FOLDERS")
-        val dataGranted = prefs.getString(PREF_ANDROID_DATA_URI, null) != null
-        val obbGranted = prefs.getString(PREF_ANDROID_OBB_URI, null) != null
+        val dataGranted = hasPersistedFolderPermission(PREF_ANDROID_DATA_URI)
+        val obbGranted = hasPersistedFolderPermission(PREF_ANDROID_OBB_URI)
         setting(
             "Grant Android/data Access",
             if (dataGranted) "Folder permission saved" else "Choose Android/data in the system picker",
@@ -830,7 +874,7 @@ class MainActivity : ComponentActivity() {
         if (!file.isDirectory && file.name?.endsWith(".zip", true) == true) actions.add("Extract here")
         AlertDialog.Builder(this).setTitle(file.name).setItems(actions.toTypedArray()) { _, which ->
             when (actions[which]) {
-                "Open" -> if (file.isDirectory) { stack.add(file); render() } else openFile(file)
+                "Open" -> if (file.isDirectory) openDirectory(file) else openFile(file)
                 "Open with" -> openWithExternalApp(file)
                 "Select" -> toggleSelection(file)
                 "Rename" -> rename(file)
