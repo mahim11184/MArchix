@@ -67,7 +67,10 @@ class ApkSigningEngine(private val resolver: ContentResolver, private val workDi
     }
 
     fun verify(apk: File): Verification {
-        val verifier = ApkVerifier.Builder(apk)\n        val idsig = File(apk.absolutePath + ".idsig")\n        if (idsig.isFile) verifier.setV4SignatureFile(idsig)\n        val result = verifier.build().verify()
+        val verifier = ApkVerifier.Builder(apk)
+        val idsig = File(apk.absolutePath + ".idsig")
+        if (idsig.isFile) verifier.setV4SignatureFile(idsig)
+        val result = verifier.build().verify()
         val certs = result.signerCertificates.map { cert ->
             MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString("") { "%02X".format(it) }
         }
