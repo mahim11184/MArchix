@@ -52,6 +52,13 @@ class ToolsActivity : ComponentActivity() {
     private var diffFirst: Uri? = null
     private var diffFirstName = ""
 
+    private val openSecond = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            val first = diffFirst
+            if (first != null) compareFiles(first, uri, diffFirstName, displayName(uri))
+        }
+    }
     private val openOne = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: Exception) {}
@@ -59,8 +66,7 @@ class ToolsActivity : ComponentActivity() {
                 "editor" -> openEditor(uri)
                 "hex" -> openHex(uri)
                 "hash" -> calculateHashes(uri)
-                "diff1" -> { diffFirst = uri; diffFirstName = displayName(uri); pendingAction = "diff2"; openOne.launch(arrayOf("*/*")) }
-                "diff2" -> { val first = diffFirst; if (first != null) compareFiles(first, uri, diffFirstName, displayName(uri)) }
+                "diff1" -> { diffFirst = uri; diffFirstName = displayName(uri); openSecond.launch(arrayOf("*/*")) }
             }
         }
         pendingAction = ""
@@ -141,8 +147,8 @@ class ToolsActivity : ComponentActivity() {
         bar.addView(smallButton("Redo") { history(true) }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(bar)
         val findBar = LinearLayout(this)
-        val find = EditText(this).apply { hint = "Find"; singleLine = true }
-        val replace = EditText(this).apply { hint = "Replace with"; singleLine = true }
+        val find = EditText(this).apply { hint = "Find"; isSingleLine = true }
+        val replace = EditText(this).apply { hint = "Replace with"; isSingleLine = true }
         findBar.addView(find, LinearLayout.LayoutParams(0, -2, 1f))
         findBar.addView(replace, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(findBar)
@@ -265,7 +271,7 @@ class ToolsActivity : ComponentActivity() {
             val controls = LinearLayout(this)
             controls.addView(smallButton("◀ 256") { hexOffset = (hexOffset - hexPageSize).coerceAtLeast(0); renderPage() }, LinearLayout.LayoutParams(0, -2, 1f))
             controls.addView(smallButton("256 ▶") { hexOffset = (hexOffset + hexPageSize).coerceAtMost((hexLength - 1).coerceAtLeast(0)); renderPage() }, LinearLayout.LayoutParams(0, -2, 1f))
-            controls.addView(smallButton("Patch") { patchHex(renderPage) }, LinearLayout.LayoutParams(0, -2, 1f))
+            controls.addView(smallButton("Patch") { patchHex(::renderPage) }, LinearLayout.LayoutParams(0, -2, 1f))
             root.addView(controls)
             renderPage()
         } catch (e: Exception) { try { readPfd.close() } catch (_: Exception) {}; try { writePfd.close() } catch (_: Exception) {}; closeHex(); toast("Hex open failed: ${e.message}") }
