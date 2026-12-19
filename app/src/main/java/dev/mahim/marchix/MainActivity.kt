@@ -692,29 +692,51 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(18), dp(28), dp(18), dp(18))
         })
         Thread {
-            val files = try {
-                var result = folder.listFiles().toList()
-                result = result.filter { includeHidden || !(it.name ?: "").startsWith(".") }
-                if (requestedQuery.isNotBlank()) result = result.filter { (it.name ?: "").contains(requestedQuery, true) }
-                when (requestedSort) {
-                    1 -> result.sortedBy { (it.name ?: "").lowercase(Locale.ROOT) }
-                    2 -> result.sortedByDescending { if (it.isDirectory) 0L else it.lastModified() }
-                    3 -> result.sortedByDescending { if (it.isDirectory) 0L else it.length() }
-                    4 -> result.sortedBy { if (it.isDirectory) Long.MAX_VALUE else it.length() }
-                    else -> result.sortedWith(compareByDescending<DocumentFile> { it.isDirectory }.thenBy { (it.name ?: "").lowercase(Locale.ROOT) })
+            data class Entry(
+                val document: DocumentFile,
+                val name: String,
+                val directory: Boolean,
+                val length: Long,
+                val modified: Long,
+                val mime: String?
+            )
+            val entries = try {
+                folder.listFiles().mapNotNull { document ->
+                    try {
+                        val name = document.name ?: "Unnamed"
+                        if (!includeHidden && name.startsWith(".")) return@mapNotNull null
+                        if (requestedQuery.isNotBlank() && !name.contains(requestedQuery, true)) return@mapNotNull null
+                        Entry(
+                            document = document,
+                            name = name,
+                            directory = document.isDirectory,
+                            length = if (document.isDirectory) 0L else document.length(),
+                            modified = document.lastModified(),
+                            mime = document.type
+                        )
+                    } catch (_: Exception) { null }
+                }.let { items ->
+                    when (requestedSort) {
+                        1 -> items.sortedBy { it.name.lowercase(Locale.ROOT) }
+                        2 -> items.sortedByDescending { if (it.directory) 0L else it.modified }
+                        3 -> items.sortedByDescending { if (it.directory) 0L else it.length }
+                        4 -> items.sortedBy { if (it.directory) Long.MAX_VALUE else it.length }
+                        else -> items.sortedWith(compareByDescending<Entry> { it.directory }
+                            .thenBy { it.name.lowercase(Locale.ROOT) })
+                    }
                 }
             } catch (_: Exception) { emptyList() }
             runOnUiThread {
                 if (isFinishing || requestId != listingRequestId || current()?.uri != folder.uri || !::listing.isInitialized) return@runOnUiThread
                 listing.removeAllViews()
-                selectionLabel.text = if (selected.isEmpty()) "${files.size} items" else "${selected.size} selected"
-                if (files.isEmpty()) listing.addView(text(
+                selectionLabel.text = if (selected.isEmpty()) "${entries.size} items" else "${selected.size} selected"
+                if (entries.isEmpty()) listing.addView(text(
                     if (requestedQuery.isNotEmpty()) "No matching files"
-                    else if (!folder.canRead()) "Access denied or this folder is empty"
                     else "This folder is empty or access is restricted",
                     15f, muted
                 ).apply { setPadding(dp(18), dp(32), 0, 0) })
-                files.forEach { file ->
+                entries.forEach { entry ->
+                    val file = entry.document
                     val key = file.uri.toString()
                     val chosen = selected.containsKey(key)
                     val item = row().apply {
@@ -722,20 +744,22 @@ class MainActivity : ComponentActivity() {
                         background = if (chosen) rounded(Color.rgb(226, 242, 250), Color.TRANSPARENT, 0) else null
                         setOnClickListener {
                             if (selected.isNotEmpty()) toggleSelection(file)
-                            else if (file.isDirectory) openDirectory(file) else openFile(file)
+                            else if (entry.directory) openDirectory(file) else openFile(file)
                         }
                         setOnLongClickListener { toggleSelection(file); true }
                     }
-                    val iconName = if (chosen) "selected" else if (file.isDirectory) "folder" else iconKind(file)
-                    val iconTint = if (chosen) accent else if (file.isDirectory) Color.rgb(230, 166, 67) else Color.rgb(91, 139, 183)
-                    item.addView(IconView(iconName, iconTint), LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(dp(5), 0, dp(10), 0) })
+                    val iconName = if (chosen) "selected" else if (entry.directory) "folder" else iconKind(file)
+                    val iconTint = if (chosen) accent else if (entry.directory) Color.rgb(230, 166, 67) else Color.rgb(91, 139, 183)
+                    item.addView(IconView(iconName, iconTint), LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                        setMargins(dp(5), 0, dp(10), 0)
+                    })
                     val details = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER_VERTICAL
                         setPadding(dp(8), 0, dp(6), 0)
                     }
-                    details.addView(text(file.name ?: "Unnamed", 16f, ink).apply { maxLines = 1 })
-                    val meta = if (file.isDirectory) "Folder" else "${sizeText(file.length())}  •  ${file.type?.substringAfter("/") ?: "File"}"
+                    details.addView(text(entry.name, 16f, ink).apply { maxLines = 1 })
+                    val meta = if (entry.directory) "Folder" else "${sizeText(entry.length)}  •  ${entry.mime?.substringAfter("/") ?: "File"}"
                     details.addView(text(meta, 11f, muted).apply { maxLines = 1 })
                     item.addView(details, LinearLayout.LayoutParams(0, dp(52), 1f))
                     item.addView(iconButton("more") { fileMenu(file) })
