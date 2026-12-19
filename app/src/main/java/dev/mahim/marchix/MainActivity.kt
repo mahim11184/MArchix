@@ -585,6 +585,11 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Color.rgb(211, 231, 244))
         }
         toolbar.addView(iconButton("back") { goUp() })
+        toolbar.addView(button("Tabs") {
+            startActivity(Intent(this, TabbedBrowserActivity::class.java).putExtra(
+                TabbedBrowserActivity.EXTRA_START_PATH, current()?.uri?.toString()
+            ))
+        })
         val address = EditText(this).apply {
             val currentFilePath = current()?.uri?.takeIf { it.scheme == "file" }?.path
             val displayPath = currentFilePath ?: current()?.uri?.toString() ?: Environment.getExternalStorageDirectory().absolutePath
