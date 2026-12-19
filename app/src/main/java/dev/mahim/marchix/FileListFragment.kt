@@ -1,0 +1,292 @@
+package dev.mahim.marchix
+
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import androidx.documentfile.provider.DocumentFile
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.URLConnection
+
+private data class TabFileNode(
+    val uri: String,
+    val name: String,
+    val directory: Boolean,
+    val size: Long,
+    val modified: Long
+)
+
+class FileListFragment : Fragment() {
+    private var sessionId: Long = -1L
+    private lateinit var recycler: RecyclerView
+    private lateinit var pathLabel: TextView
+    private lateinit var adapter: NodeAdapter
+
+    companion object {
+        private const val ARG_SESSION_ID = "session_id"
+        fun newInstance(sessionId: Long) = FileListFragment().apply {
+            arguments = Bundle().apply { putLong(ARG_SESSION_ID, sessionId) }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        sessionId = arguments?.getLong(ARG_SESSION_ID, -1L) ?: -1L
+    }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        val context = requireContext()
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(248, 251, 255))
+        }
+        pathLabel = TextView(context).apply {
+            textSize = 12f
+            setTextColor(Color.rgb(75, 105, 135))
+            setPadding(14, 9, 14, 9)
+            maxLines = 2
+        }
+        root.addView(pathLabel, LinearLayout.LayoutParams(-1, -2))
+        val actions = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(8, 2, 8, 6)
+        }
+        actions.addView(actionButton("Copy") { copySelection(false) }, LinearLayout.LayoutParams(0, -2, 1f))
+        actions.addView(actionButton("Cut") { copySelection(true) }, LinearLayout.LayoutParams(0, -2, 1f))
+        actions.addView(actionButton("Select all") { selectAll() }, LinearLayout.LayoutParams(0, -2, 1f))
+        actions.addView(actionButton("Refresh") { refresh() }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(actions)
+        recycler = RecyclerView(context).apply { layoutManager = LinearLayoutManager(context) }
+        adapter = NodeAdapter(
+            onClick = { node -> onNodeClick(node) },
+            onLongClick = { node -> toggleSelection(node.uri); true },
+            isSelected = { uri -> session()?.selectedPaths?.contains(uri) == true }
+        )
+        recycler.adapter = adapter
+        root.addView(recycler, LinearLayout.LayoutParams(-1, 0, 1f))
+        loadDirectory()
+        return root
+    }
+
+    override fun onPause() {
+        saveScroll()
+        super.onPause()
+    }
+
+    fun navigateUp(): Boolean {
+        val state = session() ?: return false
+        if (state.selectedPaths.isNotEmpty()) {
+            state.selectedPaths.clear()
+            adapter.notifyDataSetChanged()
+            return true
+        }
+        if (state.paths.size > 1) {
+            state.paths.removeAt(state.paths.lastIndex)
+            state.selectedPaths.clear()
+            state.firstVisiblePosition = 0
+            (activity as? TabbedBrowserActivity)?.onTabSessionChanged(state)
+            loadDirectory()
+            return true
+        }
+        return false
+    }
+
+    fun reload() = loadDirectory()
+
+    fun pasteClipboard() {
+        val host = activity as? TabbedBrowserActivity ?: return
+        val state = session() ?: return
+        val payload = host.clipboardPayload() ?: return
+        val appContext = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val results = withContext(Dispatchers.IO) {
+                payload.items.map { item ->
+                    TabFileOperations.copyInto(appContext, item.uri, state.currentPath, payload.move)
+                }
+            }
+            host.clipboardViewModel.clear()
+            state.selectedPaths.clear()
+            refresh()
+            Toast.makeText(requireContext(), if (results.all { it }) "Paste completed" else "Some items could not be copied", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun session(): TabSession? = (activity as? TabbedBrowserActivity)?.session(sessionId)
+
+    private fun loadDirectory() {
+        if (!isAdded || !::recycler.isInitialized) return
+        val state = session() ?: return
+        pathLabel.text = state.currentPath
+        val savedPosition = state.firstVisiblePosition
+        val appContext = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val nodes = withContext(Dispatchers.IO) { listNodes(appContext, state.currentPath) }
+            if (!isAdded || !::adapter.isInitialized) return@launch
+            adapter.submit(nodes)
+            if (savedPosition > 0) recycler.scrollToPosition(savedPosition)
+            (activity as? TabbedBrowserActivity)?.onTabSessionChanged(state)
+        }
+    }
+
+    private fun listNodes(context: android.content.Context, value: String): List<TabFileNode> {
+        return try {
+            val uri = normalize(value)
+            if (uri.scheme == "file") {
+                val folder = File(uri.path ?: return emptyList())
+                val direct = try { folder.listFiles() } catch (_: Exception) { null }
+                val entries = if (direct != null) direct.map {
+                    TabFileNode(Uri.fromFile(it).toString(), it.name, it.isDirectory, it.length(), it.lastModified())
+                } else {
+                    SmartDirectoryResolver(context).list(folder.path).map {
+                        TabFileNode(Uri.fromFile(File(it.path)).toString(), it.name, it.isDirectory, it.size, it.lastModified)
+                    }
+                }
+                entries.sortedWith(compareByDescending<TabFileNode> { it.directory }.thenBy { it.name.lowercase() })
+            } else {
+                val doc = documentFor(context, uri) ?: return emptyList()
+                doc.listFiles().map {
+                    TabFileNode(it.uri.toString(), it.name ?: "Unnamed", it.isDirectory, it.length(), it.lastModified())
+                }.sortedWith(compareByDescending<TabFileNode> { it.directory }.thenBy { it.name.lowercase() })
+            }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    private fun normalize(value: String): Uri =
+        if (value.startsWith("content://") || value.startsWith("file://")) Uri.parse(value) else Uri.fromFile(File(value))
+
+    private fun documentFor(context: android.content.Context, uri: Uri): DocumentFile? = try {
+        if (android.provider.DocumentsContract.isTreeUri(uri)) DocumentFile.fromTreeUri(context, uri)
+        else DocumentFile.fromSingleUri(context, uri)
+    } catch (_: Exception) { null }
+
+    private fun onNodeClick(node: TabFileNode) {
+        val state = session() ?: return
+        if (state.selectedPaths.isNotEmpty()) {
+            toggleSelection(node.uri)
+            return
+        }
+        if (node.directory) {
+            state.paths.add(node.uri)
+            state.selectedPaths.clear()
+            state.firstVisiblePosition = 0
+            (activity as? TabbedBrowserActivity)?.onTabSessionChanged(state)
+            loadDirectory()
+        } else openFile(node)
+    }
+
+    private fun openFile(node: TabFileNode) {
+        try {
+            val raw = Uri.parse(node.uri)
+            val uri = if (raw.scheme == "file") {
+                FileProvider.getUriForFile(requireContext(), requireContext().packageName + ".fileprovider", File(raw.path!!))
+            } else raw
+            val mime = URLConnection.guessContentTypeFromName(node.name) ?: "*/*"
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        } catch (_: Exception) {
+            Toast.makeText(requireContext(), "No compatible viewer found", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun toggleSelection(uri: String) {
+        val state = session() ?: return
+        if (!state.selectedPaths.add(uri)) state.selectedPaths.remove(uri)
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun selectAll() {
+        val state = session() ?: return
+        adapter.items.forEach { state.selectedPaths.add(it.uri) }
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun copySelection(move: Boolean) {
+        val state = session() ?: return
+        val chosen = adapter.items.filter { state.selectedPaths.contains(it.uri) }
+        if (chosen.isEmpty()) {
+            Toast.makeText(requireContext(), "Select files first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        (activity as? TabbedBrowserActivity)?.clipboardViewModel?.copy(
+            chosen.map { TabClipboardItem(it.uri, it.name, it.directory) }, move
+        )
+        Toast.makeText(requireContext(), if (move) "Ready to move in another tab" else "Ready to paste in another tab", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun refresh() {
+        session()?.firstVisiblePosition = 0
+        loadDirectory()
+    }
+
+    private fun saveScroll() {
+        val state = session() ?: return
+        state.firstVisiblePosition = (recycler.layoutManager as? LinearLayoutManager)?.findFirstVisibleItemPosition()?.coerceAtLeast(0) ?: 0
+        (activity as? TabbedBrowserActivity)?.onTabSessionChanged(state)
+    }
+
+    private fun actionButton(label: String, action: () -> Unit) = TextView(requireContext()).apply {
+        text = label
+        textSize = 13f
+        gravity = Gravity.CENTER
+        setTextColor(Color.rgb(32, 111, 177))
+        setPadding(8, 12, 8, 12)
+        setOnClickListener { action() }
+    }
+
+    private class NodeAdapter(
+        private val onClick: (TabFileNode) -> Unit,
+        private val onLongClick: (TabFileNode) -> Boolean,
+        private val isSelected: (String) -> Boolean
+    ) : RecyclerView.Adapter<NodeAdapter.Holder>() {
+        var items: List<TabFileNode> = emptyList()
+            private set
+
+        fun submit(value: List<TabFileNode>) {
+            items = value
+            notifyDataSetChanged()
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+            val row = LinearLayout(parent.context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(16, 13, 16, 13)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.WHITE)
+                    cornerRadius = 18f
+                    setStroke(1, Color.rgb(228, 238, 247))
+                }
+            }
+            val title = TextView(parent.context).apply { textSize = 15f; setTextColor(Color.rgb(34, 58, 82)) }
+            val detail = TextView(parent.context).apply { textSize = 11f; setTextColor(Color.rgb(112, 135, 158)) }
+            row.addView(title)
+            row.addView(detail)
+            return Holder(row, title, detail)
+        }
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val item = items[position]
+            holder.title.text = (if (item.directory) "📁  " else "📄  ") + item.name
+            holder.detail.text = if (item.directory) "Folder" else "${item.size} bytes"
+            holder.itemView.alpha = if (isSelected(item.uri)) 0.62f else 1f
+            holder.itemView.setOnClickListener { onClick(item) }
+            holder.itemView.setOnLongClickListener { onLongClick(item) }
+        }
+
+        override fun getItemCount(): Int = items.size
+        class Holder(view: View, val title: TextView, val detail: TextView) : RecyclerView.ViewHolder(view)
+    }
+}
