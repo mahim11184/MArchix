@@ -29,4 +29,13 @@ dependencies {
  implementation("org.apache.commons:commons-compress:1.27.1")
  implementation("org.tukaani:xz:1.10")
  implementation("com.github.luben:zstd-jni:1.5.6-9")
+ // APK signing and certificate handling
+ implementation("com.android.tools.build:apksig:8.13.2")
+ implementation("org.bouncycastle:bcprov-jdk18on:1.80")
+ implementation("org.bouncycastle:bcpkix-jdk18on:1.80")
+ // Binary resources and DEX inspection / assembly foundations
+ implementation("io.github.reandroid:ARSCLib:1.4.0")
+ implementation("org.smali:dexlib2:2.5.2")
+ implementation("org.smali:baksmali:2.5.2")
+ implementation("org.smali:smali:2.5.2")
 }
