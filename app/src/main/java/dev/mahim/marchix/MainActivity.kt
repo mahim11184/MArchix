@@ -157,7 +157,7 @@ class MainActivity : ComponentActivity() {
         }
         try {
             val target = File(value).canonicalFile
-            if (target.path == "/") { toast("Device root browsing is disabled"); return }
+            // Allow device root; resolver provides direct or virtual entries.
             if (!target.exists()) { toast("Path does not exist"); return }
             if (target.path == "/storage/emulated/0/Android/data") {
                 openAndroidPrivateFolder("data")
@@ -167,7 +167,6 @@ class MainActivity : ComponentActivity() {
                 openAndroidPrivateFolder("obb")
                 return
             }
-            if (!target.canRead()) { toast("This location is not readable by Android"); return }
             val document = DocumentFile.fromFile(target)
             if (document.isDirectory) {
                 root = document
@@ -701,7 +700,12 @@ class MainActivity : ComponentActivity() {
                 val mime: String?
             )
             val entries = try {
-                folder.listFiles().mapNotNull { document ->
+                val docs: List<DocumentFile> = if (folder.uri.scheme == "file") {
+                    SmartDirectoryResolver(this).list(folder.uri.path ?: "/").mapNotNull { e ->
+                        try { DocumentFile.fromFile(File(e.path)) } catch (_: Exception) { null }
+                    }
+                } else folder.listFiles().toList()
+                docs.mapNotNull { document ->
                     try {
                         val name = document.name ?: "Unnamed"
                         if (!includeHidden && name.startsWith(".")) return@mapNotNull null
@@ -967,7 +971,11 @@ class MainActivity : ComponentActivity() {
     private fun fileMenu(file: DocumentFile) {
         val actions = mutableListOf("Open")
         if (!file.isDirectory) actions.add("Open with")
-        actions.addAll(listOf("Select", "Rename", "Copy", "Cut", "Delete", "Share", "Details"))
+        val p = file.uri.takeIf { it.scheme == "file" }?.path.orEmpty()
+        val ro = listOf("/system", "/system_ext", "/vendor", "/product", "/etc", "/proc", "/data/app", "/data").any { p == it || p.startsWith("$it/") }
+        actions.add("Select")
+        if (!ro) actions.addAll(listOf("Rename", "Cut", "Delete"))
+        actions.addAll(listOf("Copy", "Share", "Details"))
         if (!file.isDirectory && file.name?.endsWith(".zip", true) == true) actions.add("Extract here")
         AlertDialog.Builder(this).setTitle(file.name).setItems(actions.toTypedArray()) { _, which ->
             when (actions[which]) {
