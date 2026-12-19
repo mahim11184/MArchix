@@ -26,9 +26,9 @@ class ApkInspector(private val context: Context) {
             if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
         val info: PackageInfo = context.packageManager.getPackageArchiveInfo(apk.absolutePath, flags)
             ?: throw IllegalArgumentException("Android could not parse this APK")
-        val app = info.applicationInfo
-        app?.sourceDir = apk.absolutePath
-        app?.publicSourceDir = apk.absolutePath
+        val app = info.applicationInfo ?: throw IllegalArgumentException("APK has no application metadata")
+        app.sourceDir = apk.absolutePath
+        app.publicSourceDir = apk.absolutePath
         val label = try { context.packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { info.packageName }
         val signing = ApkSigningEngine(context.contentResolver, context.cacheDir).verify(apk)
         return Report(
