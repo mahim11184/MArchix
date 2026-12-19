@@ -283,7 +283,11 @@ class MainActivity : ComponentActivity() {
         setContentView(frame)
     }
 
-    private fun openStorageCleanup() {\n        setContentView(StorageCleanerScreen(this) { render() }.createView())\n    }\n\n    private fun removableStorageRoots(): List<File> {
+    private fun openStorageCleanup() {
+        setContentView(StorageCleanerScreen(this) { render() }.createView())
+    }
+
+    private fun removableStorageRoots(): List<File> {
         if (Build.VERSION.SDK_INT < 21) return emptyList()
         return getExternalFilesDirs(null).orEmpty().filterNotNull().mapNotNull { appDir ->
             try {
