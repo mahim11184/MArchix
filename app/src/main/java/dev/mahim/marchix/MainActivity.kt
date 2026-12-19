@@ -70,7 +70,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var androidFolderPickerLauncher: ActivityResultLauncher<Intent>
     private var pendingAndroidFolderKey: String? = null
     private var viewerOpen = false
-    private var listingRequestId = 0\n    private var apkToolkitOpen = false\n    private var apkToolkitScreen: ApkToolkitScreen? = null
+    private var listingRequestId = 0
+    private var apkToolkitOpen = false
+    private var apkToolkitScreen: ApkToolkitScreen? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -780,7 +782,8 @@ class MainActivity : ComponentActivity() {
     @Deprecated("SAF callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode in 7101..7104) { apkToolkitScreen?.onActivityResult(requestCode, resultCode, data); return }\n        if (requestCode == 41 && resultCode == RESULT_OK) {
+        if (requestCode in 7101..7104) { apkToolkitScreen?.onActivityResult(requestCode, resultCode, data); return }
+        if (requestCode == 41 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             contentResolver.takePersistableUriPermission(uri, flags)
@@ -852,7 +855,12 @@ class MainActivity : ComponentActivity() {
         addMenu("sort","Sort") { sortMenu() }
         addMenu("eye","Show hidden files") { showHidden=!showHidden; renderItems() }
         addMenu("grid","Switch view") { gridMode=!gridMode; renderItems() }
-        addMenu("folder","Create new") { createMenu() }\n        addMenu("archive","APK Toolkit") {\n            apkToolkitOpen = true\n            apkToolkitScreen = ApkToolkitScreen(this) { apkToolkitOpen = false; apkToolkitScreen = null; render() }\n            setContentView(apkToolkitScreen!!.createView())\n        }
+        addMenu("folder","Create new") { createMenu() }
+        addMenu("archive","APK Toolkit") {
+            apkToolkitOpen = true
+            apkToolkitScreen = ApkToolkitScreen(this) { apkToolkitOpen = false; apkToolkitScreen = null; render() }
+            setContentView(apkToolkitScreen!!.createView())
+        }
         addMenu("settings","Settings") { settings() }
         addMenu("info","About MArchix") {
             AlertDialog.Builder(this).setTitle("MArchix").setMessage("Native Android file manager\\nPowerful inside. Clean outside.").setPositiveButton("OK",null).show()
