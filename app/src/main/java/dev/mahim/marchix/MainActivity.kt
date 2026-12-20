@@ -12,6 +12,7 @@ import android.graphics.BitmapFactory
 import android.view.WindowManager
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.webkit.MimeTypeMap
 import android.os.Bundle
 import android.os.Build
 import android.os.Environment
@@ -1389,7 +1390,9 @@ class MainActivity : ComponentActivity() {
             // especially Android's package installer, can read them consistently.
             val ext = extension(file)
             val mime = mimeForExtension(ext).takeIf { it != "*/*" }
-                ?: file.type?.takeIf { it.isNotBlank() } ?: "*/*"
+                ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+                ?: file.type?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
+                ?: "*/*"
             val staged = File.createTempFile("marchix_open_", if (ext.isBlank()) ".bin" else ".$ext", cacheDir)
             openInput(file)?.use { input ->
                 FileOutputStream(staged, false).use { output ->
@@ -1498,22 +1501,3 @@ class MainActivity : ComponentActivity() {
                     var entry = zip.nextEntry
                     while (entry != null) {
                         val clean = entry.name.replace('\\', '/')
-                        val parts = clean.split('/').filter { it.isNotBlank() && it != "." }
-                        if (parts.isNotEmpty() && parts.none { it == ".." }) {
-                            var parent = destination
-                            parts.dropLast(1).forEach { part -> parent = parent.findFile(part) ?: parent.createDirectory(part) ?: parent }
-                            val leaf = parts.last()
-                            if (entry.isDirectory || clean.endsWith("/")) parent.createDirectory(leaf)
-                            else {
-                                val outFile = parent.createFile("application/octet-stream", uniqueName(parent, leaf))
-                                if (outFile != null) openOutput(outFile).use { out -> if (out != null) zip.copyTo(out) }
-                            }
-                        }
-                        zip.closeEntry(); entry = zip.nextEntry
-                    }
-                }
-            }
-            renderItems(); toast("Archive extracted")
-        } catch (e: Exception) { toast("Could not extract ZIP: ${e.message}") }
-    }
-}
