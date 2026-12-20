@@ -862,6 +862,9 @@ class MainActivity : ComponentActivity() {
         addMenu("eye","Show hidden files") { showHidden=!showHidden; renderItems() }
         addMenu("grid","Switch view") { gridMode=!gridMode; renderItems() }
         addMenu("folder","Create new") { createMenu() }
+        addMenu("wifi","Wi-Fi & USB Transfer") {
+            startActivity(Intent(this, TransferActivity::class.java))
+        }
         addMenu("edit","Editors & File Tools") {
             startActivity(Intent(this, ToolsActivity::class.java))
         }
