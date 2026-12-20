@@ -1,7 +1,6 @@
 package dev.mahim.marchix
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Canvas
@@ -933,7 +932,7 @@ class MainActivity : ComponentActivity() {
         }
         addMenu("settings","Settings") { settings() }
         addMenu("info","About MArchix") {
-            AlertDialog.Builder(this).setTitle("MArchix").setMessage("Native Android file manager\\nPowerful inside. Clean outside.").setPositiveButton("OK",null).show()
+            GlassPrompt.message(this, "MArchix", "Native Android file manager • Powerful inside. Clean outside.")
         }
         addMenu("exit","Exit") { finish() }
         decor.addView(overlay,FrameLayout.LayoutParams(-1,-1))
@@ -952,9 +951,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun sortMenu() {
-        AlertDialog.Builder(this).setTitle("Sort files").setSingleChoiceItems(arrayOf("Folders first, name", "Name A–Z", "Modified (newest)", "Size (largest)", "Size (smallest)"), sortMode) { d, which ->
-            sortMode = which; d.dismiss(); renderItems()
-        }.setNegativeButton("Cancel", null).show()
+        GlassPrompt.options(this, "Sort files", listOf("Folders first, name", "Name A–Z", "Modified (newest)", "Size (largest)", "Size (smallest)")) { which ->
+            sortMode = which
+            renderItems()
+        }
     }
     private fun settings() {
         val screen=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(244,248,253)); alpha=0f }
@@ -1015,9 +1015,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun createMenu() {
-        AlertDialog.Builder(this).setTitle("Create new").setItems(arrayOf("Folder", "Text file", "ZIP archive from selection")) { _, which ->
+        GlassPrompt.options(this, "Create new", listOf("New Folder", "New Text File", "ZIP Archive from Selection")) { which ->
             when (which) { 0 -> createFolder(); 1 -> createTextFile(); 2 -> createZipSelected() }
-        }.show()
+        }
     }
     private fun createFolder() = askName("New folder name") { name ->
         val parent = current() ?: return@askName
@@ -1028,9 +1028,7 @@ class MainActivity : ComponentActivity() {
         if (parent.createFile("text/plain", name) == null) toast("Could not create file") else renderItems()
     }
     private fun askName(title: String, done: (String) -> Unit) {
-        val input = EditText(this).apply { hint = title }
-        AlertDialog.Builder(this).setTitle(title).setView(input).setNegativeButton("Cancel", null)
-            .setPositiveButton("Create") { _, _ -> input.text.toString().trim().takeIf { it.isNotBlank() }?.let(done) }.show()
+        GlassPrompt.input(this, title, actionLabel = "Create", onSubmit = done)
     }
 
     private fun fileContextEntries(file: DocumentFile): List<SpringGlassMenu.Entry> {
@@ -1126,19 +1124,16 @@ class MainActivity : ComponentActivity() {
         file.delete()
     }
     private fun rename(file: DocumentFile) {
-        val input = EditText(this).apply { setText(file.name ?: "") }
-        AlertDialog.Builder(this).setTitle("Rename").setView(input).setNegativeButton("Cancel", null)
-            .setPositiveButton("Rename") { _, _ ->
-                val name = input.text.toString().trim()
-                if (name.isNotBlank() && file.renameTo(name)) renderItems() else toast("Rename failed")
-            }.show()
+        GlassPrompt.input(this, "Rename", file.name ?: "", "Rename") { name ->
+            if (name.isNotBlank() && file.renameTo(name)) renderItems() else toast("Rename failed")
+        }
     }
     private fun confirmDelete(files: List<DocumentFile>) {
-        AlertDialog.Builder(this).setTitle("Delete ${files.size} item(s)?")
-            .setMessage("This permanently deletes the selected items.")
-            .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
-                files.forEach { deleteTree(it) }; selected.clear(); renderItems()
-            }.show()
+        GlassPrompt.confirm(this, "Delete ${files.size} item(s)?", "This permanently deletes the selected items.", "Delete") {
+            files.forEach { deleteTree(it) }
+            selected.clear()
+            renderItems()
+        }
     }
     private fun share(file: DocumentFile) {
         try {
@@ -1151,7 +1146,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun details(file: DocumentFile) {
         val message = "Name: ${file.name}\nType: ${file.type ?: "Folder"}\nSize: ${sizeText(file.length())}\nModified: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(file.lastModified()))}\nLocation: ${file.uri}"
-        AlertDialog.Builder(this).setTitle("Details").setMessage(message).setPositiveButton("OK", null).show()
+        GlassPrompt.message(this, "Details", message)
     }
     private fun openInput(file: DocumentFile): java.io.InputStream? =
         if (file.uri.scheme == "file") FileInputStream(File(file.uri.path!!))
@@ -1341,20 +1336,18 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     progress.dismiss()
-                    val password = EditText(this).apply { hint = "Archive password"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
-                    AlertDialog.Builder(this).setTitle("Extraction failed").setMessage(e.message ?: "The archive may be encrypted or unsupported.")
-                        .setView(password).setNegativeButton("Close", null).setPositiveButton("Try password") { _, _ ->
-                            val chars = password.text.toString().toCharArray()
-                            Thread {
-                                try {
-                                    ArchiveEngine(contentResolver, cacheDir).extractZip(archive.uri, destination, chars,
-                                        progress = { p -> runOnUiThread { progress.setMessage(p.current + " • " + sizeText(p.bytes)) } },
-                                        cancelled = { cancelled })
-                                    runOnUiThread { renderItems(); toast("Archive extracted") }
-                                } catch (failure: Exception) { runOnUiThread { toast("Extraction failed: " + (failure.message ?: "Wrong password or unsupported archive")) } }
-                                finally { chars.fill('\u0000') }
-                            }.start()
-                        }.show()
+                    GlassPrompt.input(this, "Extraction failed: ${e.message ?: "Encrypted or unsupported archive"}", actionLabel = "Try password") { password ->
+                        val chars = password.toCharArray()
+                        Thread {
+                            try {
+                                ArchiveEngine(contentResolver, cacheDir).extractZip(archive.uri, destination, chars,
+                                    progress = { p -> runOnUiThread { progress.setMessage(p.current + " • " + sizeText(p.bytes)) } },
+                                    cancelled = { cancelled })
+                                runOnUiThread { renderItems(); toast("Archive extracted") }
+                            } catch (failure: Exception) { runOnUiThread { toast("Extraction failed: " + (failure.message ?: "Wrong password or unsupported archive")) } }
+                            finally { chars.fill('\\u0000') }
+                        }.start()
+                    }
                 }
             }
         }.start()
