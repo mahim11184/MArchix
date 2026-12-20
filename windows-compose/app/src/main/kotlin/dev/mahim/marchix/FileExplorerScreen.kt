@@ -24,7 +24,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.WindowState
+import androidx.compose.ui.window.WindowScope
+import androidx.compose.foundation.window.WindowDraggableArea
 import kotlinx.coroutines.launch
 import java.awt.image.BufferedImage
 import java.nio.file.Files
@@ -46,10 +48,9 @@ import javax.imageio.ImageIO
 private data class MenuState(val entry: FileEntry, val x: Float, val y: Float)
 
 @Composable
-fun FileExplorerScreen(
+fun WindowScope.FileExplorerScreen(
     windowState: WindowState,
-    onClose: () -> Unit,
-    titleBar: @Composable (content: @Composable () -> Unit) -> Unit
+    onClose: () -> Unit
 ) {
     val engine = remember { WindowsFileEngine() }
     val scope = rememberCoroutineScope()
@@ -136,7 +137,7 @@ fun FileExplorerScreen(
                     if (chosen.extension in setOf("txt","md","log","json","xml","kt","java","ini","cfg","properties","csv")) {
                         previewText = withContextIo { Files.newBufferedReader(chosen.path).use { it.readText().take(12000) } }
                     } else if (chosen.extension in setOf("png","jpg","jpeg","bmp","gif")) {
-                        previewImage = withContextIo { ImageIO.read(chosen.path.toFile())?.asImageBitmap() }
+                        previewImage = withContextIo { ImageIO.read(chosen.path.toFile())?.toComposeImageBitmap() }
                     }
                 } catch (_: Exception) { }
             }
@@ -251,7 +252,7 @@ fun FileExplorerScreen(
             }
     ) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
-            titleBar {
+            WindowDraggableArea {
                 Row(
                     Modifier.fillMaxWidth().height(54.dp).background(Color(0xD9141820), RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp))
                         .border(1.dp, GlassBorder, RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp)).padding(horizontal = 14.dp),
