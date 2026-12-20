@@ -1,140 +1,74 @@
 package dev.mahim.marchix
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
+import android.text.InputType
 import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
 
-/** Small in-window glass prompts; no AlertDialog, PopupWindow or platform menu. */
+/** Native, light Material dialogs. No full-screen overlays or glass bubbles. */
 object GlassPrompt {
-    private var activeOverlay: View? = null
-    private fun dp(activity: Activity, value: Int) =
-        (value * activity.resources.displayMetrics.density).toInt()
-
-    private fun show(activity: Activity, title: String, content: View, actions: List<Pair<String, () -> Unit>>) {
-        val decor = activity.window.decorView as? ViewGroup ?: return
-        val scrim = FrameLayout(activity).apply {
-            setBackgroundColor(Color.argb(160, 2, 7, 15))
-            alpha = 0f
-        }
-        val card = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            background = activity.getDrawable(R.drawable.bg_glass_card_elevated)
-            elevation = dp(activity, 18).toFloat()
-            setPadding(dp(activity, 20), dp(activity, 18), dp(activity, 20), dp(activity, 14))
-            addView(TextView(activity).apply {
-                text = title
-                textSize = 18f
-                setTextColor(Color.WHITE)
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setPadding(0, 0, 0, dp(activity, 12))
-            })
-            addView(content, LinearLayout.LayoutParams(-1, -2))
-            val buttons = LinearLayout(activity).apply {
-                gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(0, dp(activity, 14), 0, 0)
-            }
-            actions.forEach { (label, action) ->
-                val button = TextView(activity).apply {
-                    text = label
-                    textSize = 14f
-                    setTextColor(Color.rgb(133, 204, 255))
-                    gravity = Gravity.CENTER
-                    setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
-                    background = activity.getDrawable(R.drawable.bg_glass_pill)
-                    setOnClickListener {
-                        closeActive()
-                        action()
-                    }
-                }
-                buttons.addView(button, LinearLayout.LayoutParams(-2, -2).apply {
-                    leftMargin = dp(activity, 6)
-                })
-            }
-            addView(buttons)
-        }
-        scrim.setOnClickListener { closeActive() }
-        card.setOnClickListener { /* consume card background taps */ }
-        scrim.addView(card, FrameLayout.LayoutParams(
-            minOf(dp(activity, 340), (activity.resources.displayMetrics.widthPixels * .88f).toInt()),
-            -2, Gravity.CENTER
-        ))
-        decor.addView(scrim, ViewGroup.LayoutParams(-1, -1))
-        activeOverlay = scrim
-        card.scaleX = .94f
-        card.scaleY = .94f
-        card.alpha = 0f
-        card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(190L)
-            .setInterpolator(DecelerateInterpolator()).start()
-        scrim.animate().alpha(1f).setDuration(160L).start()
-    }
-
-    private fun closeActive() {
-        val overlay = activeOverlay ?: return
-        activeOverlay = null
-        overlay.animate().alpha(0f).setDuration(120L).withEndAction {
-            (overlay.parent as? ViewGroup)?.removeView(overlay)
-        }.start()
-    }
-
     fun message(activity: Activity, title: String, message: String) {
-        val body = TextView(activity).apply {
-            text = message
-            textSize = 14f
-            setTextColor(Color.rgb(205, 218, 233))
-            setTextIsSelectable(true)
-        }
-        show(activity, title, body, listOf("OK" to {}))
+        if (activity.isFinishing) return
+        AlertDialog.Builder(activity)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("OK", null)
+            .show()
     }
 
     fun options(activity: Activity, title: String, options: List<String>, onSelect: (Int) -> Unit) {
-        val body = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        options.forEachIndexed { index, label ->
-            val row = TextView(activity).apply {
-                text = label
-                textSize = 14f
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(activity, 12), dp(activity, 12), dp(activity, 12), dp(activity, 12))
-                background = activity.getDrawable(R.drawable.bg_glass_pill)
-                setOnClickListener { closeActive(); onSelect(index) }
-            }
-            body.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = dp(activity, 5)
-            })
-        }
-        show(activity, title, body, listOf("Close" to {}))
+        if (activity.isFinishing) return
+        AlertDialog.Builder(activity)
+            .setTitle(title)
+            .setItems(options.toTypedArray()) { _, which -> onSelect(which) }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
-    fun input(activity: Activity, title: String, initial: String = "", actionLabel: String, onSubmit: (String) -> Unit) {
+    fun input(
+        activity: Activity,
+        title: String,
+        initial: String = "",
+        actionLabel: String,
+        onSubmit: (String) -> Unit
+    ) {
+        if (activity.isFinishing) return
         val field = EditText(activity).apply {
             setText(initial)
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.rgb(153, 174, 197))
-            setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
-            background = activity.getDrawable(R.drawable.bg_glass_pill)
+            setTextColor(Color.rgb(31, 41, 55))
+            setHintTextColor(Color.rgb(120, 132, 146))
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            setSelection(text.length)
         }
-        show(activity, title, field, listOf("Cancel" to {}, actionLabel to {
-            field.text.toString().trim().takeIf { it.isNotBlank() }?.let(onSubmit)
-        }))
-        field.requestFocus()
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(title)
+            .setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton(actionLabel, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = field.text.toString().trim()
+                if (value.isNotBlank()) {
+                    dialog.dismiss()
+                    onSubmit(value)
+                } else {
+                    field.error = "Enter a value"
+                }
+            }
+        }
+        dialog.show()
     }
 
     fun confirm(activity: Activity, title: String, message: String, actionLabel: String, onConfirm: () -> Unit) {
-        val body = TextView(activity).apply {
-            text = message
-            textSize = 14f
-            setTextColor(Color.rgb(205, 218, 233))
-        }
-        show(activity, title, body, listOf("Cancel" to {}, actionLabel to onConfirm))
+        if (activity.isFinishing) return
+        AlertDialog.Builder(activity)
+            .setTitle(title)
+            .setMessage(message)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton(actionLabel) { _, _ -> onConfirm() }
+            .show()
     }
 }
