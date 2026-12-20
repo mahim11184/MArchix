@@ -8,8 +8,9 @@ android {
  defaultConfig { applicationId="dev.mahim.marchix"; minSdk=23; targetSdk=35; versionCode=3; versionName="0.3.0" }
  buildTypes {
   debug {
-   isMinifyEnabled=true
-   isShrinkResources=true
+   // Keep manifest-referenced provider metadata and resource XML intact in debug APKs.
+   isMinifyEnabled=false
+   isShrinkResources=false
    proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),"proguard-rules.pro")
   }
   release {
