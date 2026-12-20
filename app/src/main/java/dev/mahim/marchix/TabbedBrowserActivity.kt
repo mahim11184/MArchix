@@ -110,11 +110,11 @@ class TabbedBrowserActivity : FragmentActivity() {
     private fun buildLayout() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(244, 249, 254))
+            setBackgroundResource(R.drawable.bg_ambient_backdrop)
         }
         val toolbar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(8, 8, 8, 4)
+            setPadding(8, 8, 8, 4)\n            background = getDrawable(R.drawable.bg_glass_panel)
         }
         toolbar.addView(TextView(this).apply {
             text = "MArchix • Tabs"
@@ -128,9 +128,11 @@ class TabbedBrowserActivity : FragmentActivity() {
         toolbar.addView(toolbarButton("OBB") { pickSafFolder("obb") })
         root.addView(toolbar)
         tabs = TabLayout(this).apply {
-            setTabTextColors(Color.rgb(104, 129, 151), Color.rgb(27, 116, 183))
-            setSelectedTabIndicatorColor(Color.rgb(44, 137, 201))
-            setBackgroundColor(Color.WHITE)
+            setTabTextColors(Color.rgb(169, 190, 211), Color.WHITE)
+            setSelectedTabIndicator(getDrawable(R.drawable.bg_glass_pill))
+            setSelectedTabIndicatorGravity(TabLayout.INDICATOR_GRAVITY_STRETCH)
+            setBackground(getDrawable(R.drawable.bg_glass_panel))
+            elevation = 0f
         }
         root.addView(tabs, LinearLayout.LayoutParams(-1, -2))
         pager = ViewPager2(this).apply { offscreenPageLimit = 1 }
@@ -138,7 +140,7 @@ class TabbedBrowserActivity : FragmentActivity() {
         pasteBar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(14, 7, 14, 7)
-            setBackgroundColor(Color.rgb(222, 240, 253))
+            setBackground(getDrawable(R.drawable.bg_glass_panel))
             visibility = View.GONE
         }
         pasteBar.addView(TextView(this).apply {
