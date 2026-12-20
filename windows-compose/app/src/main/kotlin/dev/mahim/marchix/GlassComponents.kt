@@ -16,8 +16,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.isCtrlPressed
-import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +45,7 @@ fun GlassSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope
 fun GlassFileRow(
     entry: FileEntry,
     selected: Boolean,
-    onClick: (ctrl: Boolean, shift: Boolean) -> Unit,
+    onClick: () -> Unit,
     onDoubleClick: () -> Unit,
     onContext: (androidx.compose.ui.geometry.Offset) -> Unit
 ) {
@@ -79,12 +77,10 @@ fun GlassFileRow(
                         onContext(down.position)
                         waitForUpOrCancellation()
                     } else {
-                        val ctrl = press.keyboardModifiers.isCtrlPressed
-                        val shift = press.keyboardModifiers.isShiftPressed
                         val up = waitForUpOrCancellation()
                         if (up != null) {
                             val now = System.currentTimeMillis()
-                            onClick(ctrl, shift)
+                            onClick()
                             if (now - lastTap < 330) onDoubleClick()
                             lastTap = now
                         }
