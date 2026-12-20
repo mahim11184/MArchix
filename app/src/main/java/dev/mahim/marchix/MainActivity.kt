@@ -46,12 +46,12 @@ class MainActivity : ComponentActivity() {
         private const val PREF_ANDROID_DATA_URI = "android_data_tree_uri"
         private const val PREF_ANDROID_OBB_URI = "android_obb_tree_uri"
     }
-    private val accent = Color.rgb(53, 133, 205)
-    private val bg = Color.rgb(239, 246, 253)
-    private val ink = Color.rgb(28, 48, 72)
-    private val muted = Color.rgb(103, 125, 150)
-    private val paleBlue = Color.rgb(222, 237, 250)
-    private val glass = Color.argb(205, 255, 255, 255)
+    private val accent = Color.rgb(104, 191, 255)
+    private val bg = Color.rgb(10, 15, 24)
+    private val ink = Color.rgb(239, 246, 255)
+    private val muted = Color.rgb(157, 177, 199)
+    private val paleBlue = Color.rgb(28, 42, 58)
+    private val glass = Color.argb(204, 20, 23, 29)
     private val prefs by lazy { getSharedPreferences("marchix", MODE_PRIVATE) }
     private var root: DocumentFile? = null
     private val stack = mutableListOf<DocumentFile>()
@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity() {
 
     private fun renderHome() {
         val frame = FrameLayout(this)
-        page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
+        page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundResource(R.drawable.bg_ambient_backdrop) }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(20),dp(18),dp(20),dp(22))
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(73,151,211),Color.rgb(126,194,231))).apply {
@@ -310,7 +310,7 @@ class MainActivity : ComponentActivity() {
     private fun storageTile(label: String, volume: File, removable: Boolean, action: () -> Unit): View {
         val card = LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(16),dp(15),dp(16),dp(15))
-            background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(246,252,255),Color.rgb(222,241,253))).apply { cornerRadius=dp(18).toFloat(); setStroke(dp(1),Color.argb(220,255,255,255)) }; elevation=dp(3).toFloat(); isClickable=true; isFocusable=true; setOnClickListener { action() }
+            background=getDrawable(R.drawable.bg_glass_card_elevated); elevation=dp(3).toFloat(); isClickable=true; isFocusable=true; installGlassPressScale(); setOnClickListener { action() }
         }
         val icon = FrameLayout(this).apply {
             background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(211,239,255),Color.rgb(235,248,255))).apply { cornerRadius=dp(16).toFloat(); setStroke(dp(1),Color.WHITE) }
