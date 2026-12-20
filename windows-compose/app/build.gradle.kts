@@ -40,9 +40,15 @@ val generateWindowsIcon by tasks.registering {
     val icon = layout.projectDirectory.file("src/main/resources/marchix.ico")
     outputs.file(icon)
     doLast {
-        // Minimal valid ICO generated locally so the native package has a deterministic icon input.
-        val bytes = java.util.Base64.getDecoder().decode(
-            "AAABAAEAAQEAAAEAIABoBAAAFgAAACgAAAABAAAAAgAAAAEAIAAAAAAABAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AA=="
+        // Minimal 1x1 BGRA ICO; can be replaced with the final MArchix artwork later.
+        val bytes = byteArrayOf(
+            0, 0, 1, 0, 1, 0,
+            1, 1, 0, 0, 1, 0, 32, 0, 48, 0, 0, 0, 22, 0, 0, 0,
+            40, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 32, 0,
+            0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0xD4.toByte(), 0x77.toByte(), 0x24.toByte(), 0xFF.toByte(),
+            0, 0, 0, 0
         )
         icon.asFile.parentFile.mkdirs()
         icon.asFile.writeBytes(bytes)
