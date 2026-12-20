@@ -879,7 +879,7 @@ class MainActivity : ComponentActivity() {
                             LinearLayout.LayoutParams(dp(38), dp(38)))
                     }
                     iconColumn.addView(text(
-                        if (entry.directory) "FOLDER" else ".\${extension(file).ifBlank { "FILE" }.uppercase(Locale.ROOT)}",
+                        if (entry.directory) "FOLDER" else ".${extension(file).ifBlank { "FILE" }.uppercase(Locale.ROOT)}",
                         8.5f, if (chosen) accent else muted, true
                     ).apply { gravity = Gravity.CENTER; maxLines = 1 })
                     item.addView(iconColumn, LinearLayout.LayoutParams(dp(58), dp(58)).apply {
