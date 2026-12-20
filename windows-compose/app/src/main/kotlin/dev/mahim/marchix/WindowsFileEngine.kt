@@ -183,11 +183,11 @@ class WindowsFileEngine {
 
     suspend fun zipBrowse(zipPath: Path): List<FileEntry> = withContext(Dispatchers.IO) {
         ZipFile(zipPath.toFile()).use { zip ->
-            zip.entries().asSequence().filterNot { it.isDirectory }.map { entry ->
+            zip.entries().asSequence().map { entry ->
                 FileEntry(
-                    path = zipPath.resolve(entry.name),
+                    path = zipPath.resolve(entry.name.trimEnd('/')),
                     name = entry.name,
-                    isDirectory = false,
+                    isDirectory = entry.isDirectory,
                     size = entry.size.coerceAtLeast(0),
                     modifiedMillis = entry.time.takeIf { it > 0 } ?: 0L,
                     hidden = false,
@@ -218,7 +218,7 @@ class WindowsFileEngine {
 
     suspend fun createZip(sources: List<Path>, output: Path, onProgress: suspend (Int) -> Unit = {}) = withContext(Dispatchers.IO) {
         val allFiles = sources.flatMap { source ->
-            if (Files.isDirectory(source)) Files.walk(source).use { it.filter(Files::isRegularFile).toList() } else listOf(source)
+            if (Files.isDirectory(source)) Files.walk(source).use { stream -> stream.filter { Files.isRegularFile(it) }.toList() } else listOf(source)
         }
         ZipOutputStream(Files.newOutputStream(output)).use { zip ->
             allFiles.forEachIndexed { index, file ->
