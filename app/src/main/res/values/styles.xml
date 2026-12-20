@@ -1,16 +1,16 @@
 <resources>
-    <style name="AppTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="AppTheme" parent="Theme.MaterialComponents.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#68BFFF</item>
-        <item name="colorPrimary">#286A9D</item>
-        <item name="colorPrimaryVariant">#163C5D</item>
-        <item name="colorSecondary">#62D2C7</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#267DD1</item>
+        <item name="colorPrimary">#267DD1</item>
+        <item name="colorPrimaryVariant">#175A9A</item>
+        <item name="colorSecondary">#E69A32</item>
+        <item name="android:statusBarColor">#F7F9FC</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowBackground">@drawable/bg_ambient_backdrop</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowBackground">#F7F9FC</item>
+        <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 </resources>
