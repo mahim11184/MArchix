@@ -71,7 +71,8 @@ class MainActivity : ComponentActivity() {
     private var viewerOpen = false
     private var listingRequestId = 0
     private var apkToolkitOpen = false
-    private var apkToolkitScreen: ApkToolkitScreen? = null\n    private var fabMorphController: FabMorphController? = null
+    private var apkToolkitScreen: ApkToolkitScreen? = null
+    private var fabMorphController: FabMorphController? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -791,11 +792,12 @@ class MainActivity : ComponentActivity() {
                             if (selected.isNotEmpty()) toggleSelection(file)
                             else if (entry.directory) openDirectory(file) else openFile(file)
                         }
-                        setOnLongClickListener {
+                        val rowView = this
+                         setOnLongClickListener {
                              val point = IntArray(2)
-                             item.getLocationOnScreen(point)
+                             rowView.getLocationOnScreen(point)
                              val actions = fileContextEntries(file)
-                             SpringGlassMenu(this@MainActivity, actions).show(point[0] + item.width / 2, point[1] + item.height / 2)
+                             SpringGlassMenu(this@MainActivity, actions).show(point[0] + rowView.width / 2, point[1] + rowView.height / 2)
                              true
                          }
                          installGlassPressScale()
@@ -861,7 +863,8 @@ class MainActivity : ComponentActivity() {
     private fun showHome() { stack.clear(); render() }
     @Deprecated("Back navigation")
     override fun onBackPressed() {
-        if (fabMorphController?.isExpanded == true) { fabMorphController?.collapse(); return }\n        if (apkToolkitOpen) { apkToolkitOpen = false; apkToolkitScreen = null; render(); return }
+        if (fabMorphController?.isExpanded == true) { fabMorphController?.collapse(); return }
+        if (apkToolkitOpen) { apkToolkitOpen = false; apkToolkitScreen = null; render(); return }
         if (viewerOpen) { viewerOpen = false; render(); return }
         if (selected.isNotEmpty()) { selected.clear(); renderItems() }
         else if (query.isNotEmpty()) { query = ""; search.setText(""); }
