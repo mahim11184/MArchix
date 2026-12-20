@@ -49,15 +49,6 @@ class FileTypeIconView(
         val cx = width / 2f
         val cy = height / 2f
         val size = side * 0.88f
-        val box = RectF(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f)
-        paint.style = Paint.Style.FILL
-        paint.color = Color.argb(34, accent ushr 16 and 255, accent ushr 8 and 255, accent and 255)
-        canvas.drawRoundRect(box, size * .27f, size * .27f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1.2f * density
-        paint.color = Color.argb(100, accent ushr 16 and 255, accent ushr 8 and 255, accent and 255)
-        canvas.drawRoundRect(box, size * .27f, size * .27f, paint)
-
         canvas.save()
         canvas.translate(cx, cy)
         val scale = size / 48f
