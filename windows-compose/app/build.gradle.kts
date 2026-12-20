@@ -54,6 +54,6 @@ val generateWindowsIcon by tasks.registering {
         icon.asFile.writeBytes(bytes)
     }
 }
-tasks.matching { it.name == "packageExe" || it.name == "packageMsi" || it.name == "createDistributable" }.configureEach {
+tasks.matching { it.name == "processResources" || it.name == "packageExe" || it.name == "packageMsi" || it.name == "createDistributable" }.configureEach {
     dependsOn(generateWindowsIcon)
 }
