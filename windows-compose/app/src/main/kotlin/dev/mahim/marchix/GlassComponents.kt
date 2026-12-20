@@ -1,7 +1,6 @@
 package dev.mahim.marchix
 
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -11,13 +10,11 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pointerinput.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,17 +44,12 @@ fun GlassSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope
 fun GlassFileRow(
     entry: FileEntry,
     selected: Boolean,
-    onClick: () -> Unit,
+    onClick: (ctrl: Boolean, shift: Boolean) -> Unit,
     onDoubleClick: () -> Unit,
     onContext: (androidx.compose.ui.geometry.Offset) -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val elevation by animateDpAsState(
-        if (hovered) 4.dp else 0.dp,
-        spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "rowElevation"
-    )
     val scale by animateFloatAsState(
         if (hovered) 1.006f else 1f,
         spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
@@ -86,7 +78,7 @@ fun GlassFileRow(
                         val up = waitForUpOrCancellation()
                         if (up != null) {
                             val now = System.currentTimeMillis()
-                            onClick()
+                            onClick(down.keyboardModifiers.isCtrlPressed, down.keyboardModifiers.isShiftPressed)
                             if (now - lastTap < 330) onDoubleClick()
                             lastTap = now
                         }
