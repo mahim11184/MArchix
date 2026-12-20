@@ -1010,7 +1010,7 @@ class MainActivity : ComponentActivity() {
         addMenu("sort","Sort") { sortMenu() }
         addMenu("eye","Show hidden files") { showHidden=!showHidden; renderItems() }
         addMenu("grid","Switch view") { gridMode=!gridMode; renderItems() }
-        addMenu("folder","Create new") { createMenu() }
+        addMenu("folder","Create new") { mainFab?.performClick() }
         addMenu("settings","Settings") { settings() }
         addMenu("info","About MArchix") {
             GlassPrompt.message(this, "MArchix", "Native Android file manager • Powerful inside. Clean outside.")
@@ -1574,3 +1574,35 @@ class MainActivity : ComponentActivity() {
                     var entry = zip.nextEntry
                     while (entry != null) {
                         val clean = entry.name.replace('\\', '/')
+                        val parts = clean.split('/').filter { it.isNotBlank() && it != "." }
+                        if (parts.isNotEmpty() && parts.none { it == ".." }) {
+                            var parent = destination
+                            for (part in parts.dropLast(1)) {
+                                parent = parent.findFile(part) ?: parent.createDirectory(part) ?: throw Exception("Cannot create folder: $part")
+                            }
+                            if (entry.isDirectory || clean.endsWith("/")) {
+                                if (parent.findFile(parts.last()) == null) parent.createDirectory(parts.last())
+                            } else {
+                                val name = parts.last()
+                                val existing = parent.findFile(name)
+                                if (existing != null) existing.delete()
+                                val outputFile = parent.createFile("application/octet-stream", name)
+                                    ?: throw Exception("Cannot create file: $name")
+                                contentResolver.openOutputStream(outputFile.uri, "w").use { output ->
+                                    if (output == null) throw Exception("Cannot write file: $name")
+                                    zip.copyTo(output)
+                                }
+                            }
+                        }
+                        zip.closeEntry()
+                        entry = zip.nextEntry
+                    }
+                }
+            }
+            renderItems()
+            toast("Archive extracted")
+        } catch (e: Exception) {
+            toast("Extraction failed: ${e.message}")
+        }
+    }
+}
