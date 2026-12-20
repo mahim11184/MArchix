@@ -2,6 +2,7 @@ package dev.mahim.marchix
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -51,6 +53,11 @@ fun GlassFileRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val elevation by animateDpAsState(
+        if (hovered) 5.dp else 0.dp,
+        spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "rowElevation"
+    )
     val scale by animateFloatAsState(
         if (hovered) 1.006f else 1f,
         spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
@@ -58,7 +65,7 @@ fun GlassFileRow(
     )
     var lastTap by remember { mutableLongStateOf(0L) }
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp).scale(scale)
+        Modifier.fillMaxWidth().padding(vertical = 2.dp).shadow(elevation, RoundedCornerShape(9.dp)).scale(scale)
             .background(
                 if (selected) Color(0x443B8BD8) else if (hovered) Color(0x223F9DE8) else Color.Transparent,
                 RoundedCornerShape(9.dp)
@@ -98,7 +105,11 @@ fun GlassFileRow(
         androidx.compose.material.Text(entry.name, color = GlassText, modifier = Modifier.weight(1f), maxLines = 1)
         androidx.compose.material.Text(
             if (entry.isDirectory) "Folder" else entry.extension.uppercase().ifBlank { "File" },
-            color = GlassMuted, modifier = Modifier.width(100.dp)
+            color = GlassMuted, modifier = Modifier.width(90.dp)
+        )
+        androidx.compose.material.Text(
+            if (entry.modifiedMillis > 0) java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(java.util.Date(entry.modifiedMillis)) else "—",
+            color = GlassMuted, modifier = Modifier.width(135.dp)
         )
         androidx.compose.material.Text(
             if (entry.isDirectory) "—" else formatBytes(entry.size),
