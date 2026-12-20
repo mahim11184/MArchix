@@ -744,7 +744,14 @@ class MainActivity : ComponentActivity() {
                             if (selected.isNotEmpty()) toggleSelection(file)
                             else if (entry.directory) openDirectory(file) else openFile(file)
                         }
-                        setOnLongClickListener { toggleSelection(file); true }
+                        setOnLongClickListener {
+                             val point = IntArray(2)
+                             item.getLocationOnScreen(point)
+                             val actions = fileContextEntries(file)
+                             SpringGlassMenu(this@MainActivity, actions).show(point[0] + item.width / 2, point[1] + item.height / 2)
+                             true
+                         }
+                         installGlassPressScale()
                     }
                     val iconName = if (chosen) "selected" else if (entry.directory) "folder" else iconKind(file)
                     val iconTint = if (chosen) accent else if (entry.directory) Color.rgb(230, 166, 67) else Color.rgb(91, 139, 183)
@@ -760,7 +767,7 @@ class MainActivity : ComponentActivity() {
                     val meta = if (entry.directory) "Folder" else "${sizeText(entry.length)}  •  ${entry.mime?.substringAfter("/") ?: "File"}"
                     details.addView(text(meta, 11f, muted).apply { maxLines = 1 })
                     item.addView(details, LinearLayout.LayoutParams(0, dp(52), 1f))
-                    item.addView(iconButton("more") { fileMenu(file) })
+                    item.addView(iconButton("more") { fileMenu(file, item) })
                     listing.addView(item, LinearLayout.LayoutParams(-1, dp(68)))
                     listing.addView(View(this).apply { setBackgroundColor(Color.rgb(232, 234, 236)) }, LinearLayout.LayoutParams(-1, dp(1)))
                 }
@@ -840,7 +847,7 @@ class MainActivity : ComponentActivity() {
             addView(text("MArchix",20f,ink,true)); addView(text("File manager",12f,muted))
         },LinearLayout.LayoutParams(0,-2,1f))
         panel.addView(head)
-        panel.addView(View(this).apply { setBackgroundColor(Color.rgb(224,235,245)) },LinearLayout.LayoutParams(-1,dp(1)))
+        panel.addView(View(this).apply { setBackgroundColor(Color.argb(35,255,255,255)) },LinearLayout.LayoutParams(-1,dp(1)))
         val scroll=ScrollView(this)
         val items=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(0,dp(10),0,0) }
         scroll.addView(items); panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
@@ -978,29 +985,36 @@ class MainActivity : ComponentActivity() {
             .setPositiveButton("Create") { _, _ -> input.text.toString().trim().takeIf { it.isNotBlank() }?.let(done) }.show()
     }
 
-    private fun fileMenu(file: DocumentFile) {
-        val actions = mutableListOf("Open")
-        if (!file.isDirectory) actions.add("Open with")
-        val p = file.uri.takeIf { it.scheme == "file" }?.path.orEmpty()
-        val ro = listOf("/system", "/system_ext", "/vendor", "/product", "/etc", "/proc", "/data/app", "/data").any { p == it || p.startsWith("$it/") }
-        actions.add("Select")
-        if (!ro) actions.addAll(listOf("Rename", "Cut", "Delete"))
-        actions.addAll(listOf("Copy", "Share", "Details"))
-        if (!file.isDirectory && listOf("zip","zipx","apk","apks","xapk").contains(extension(file))) actions.add("Extract here")
-        AlertDialog.Builder(this).setTitle(file.name).setItems(actions.toTypedArray()) { _, which ->
-            when (actions[which]) {
-                "Open" -> if (file.isDirectory) openDirectory(file) else openFile(file)
-                "Open with" -> openWithExternalApp(file)
-                "Select" -> toggleSelection(file)
-                "Rename" -> rename(file)
-                "Copy" -> { clipboard = listOf(file); cutMode = false; toast("Copied. Navigate to a folder and tap Paste.") }
-                "Cut" -> { clipboard = listOf(file); cutMode = true; toast("Ready to move. Navigate to a folder and tap Paste.") }
-                "Delete" -> confirmDelete(listOf(file))
-                "Share" -> share(file)
-                "Details" -> details(file)
-                "Extract here" -> extractZipWithEngine(file, current()!!)
-            }
-        }.show()
+    private fun fileContextEntries(file: DocumentFile): List<SpringGlassMenu.Entry> {
+        val actions = mutableListOf<SpringGlassMenu.Entry>()
+        actions += SpringGlassMenu.Entry("Open") { if (file.isDirectory) openDirectory(file) else openFile(file) }
+        if (!file.isDirectory) actions += SpringGlassMenu.Entry("Open with") { openWithExternalApp(file) }
+        val path = file.uri.takeIf { it.scheme == "file" }?.path.orEmpty()
+        val readOnly = listOf("/system", "/system_ext", "/vendor", "/product", "/etc", "/proc", "/data/app", "/data")
+            .any { path == it || path.startsWith("$it/") }
+        actions += SpringGlassMenu.Entry("Select") { toggleSelection(file) }
+        if (!readOnly) {
+            actions += SpringGlassMenu.Entry("Rename") { rename(file) }
+            actions += SpringGlassMenu.Entry("Cut") { clipboard = listOf(file); cutMode = true; toast("Ready to move. Navigate to a folder and tap Paste.") }
+            actions += SpringGlassMenu.Entry("Delete") { confirmDelete(listOf(file)) }
+        }
+        actions += SpringGlassMenu.Entry("Copy") { clipboard = listOf(file); cutMode = false; toast("Copied. Navigate to a folder and tap Paste.") }
+        actions += SpringGlassMenu.Entry("Share") { share(file) }
+        actions += SpringGlassMenu.Entry("Details") { details(file) }
+        if (!file.isDirectory && extension(file) in listOf("zip", "zipx", "apk", "apks", "xapk")) {
+            actions += SpringGlassMenu.Entry("Extract here") { current()?.let { extractZipWithEngine(file, it) } }
+        }
+        return actions
+    }
+
+    private fun fileMenu(file: DocumentFile, anchor: View? = null) {
+        val point = IntArray(2)
+        (anchor ?: window.decorView).getLocationOnScreen(point)
+        val view = anchor ?: window.decorView
+        SpringGlassMenu(this, fileContextEntries(file)).show(
+            point[0] + view.width / 2,
+            point[1] + view.height / 2
+        )
     }
     private fun toggleSelection(file: DocumentFile) {
         val key = file.uri.toString()
