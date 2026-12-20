@@ -194,6 +194,7 @@ fun View.installGlassPressScale(onTouchDown: ((Float, Float) -> Unit)? = null) {
     setOnTouchListener { view, event ->
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                onTouchDown?.invoke(event.rawX, event.rawY)
                 view.animate().scaleX(.97f).scaleY(.97f).setDuration(75L).setInterpolator(AccelerateInterpolator()).start()
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
