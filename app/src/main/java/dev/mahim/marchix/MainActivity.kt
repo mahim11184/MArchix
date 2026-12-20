@@ -868,6 +868,9 @@ class MainActivity : ComponentActivity() {
         addMenu("edit","Editors & File Tools") {
             startActivity(Intent(this, ToolsActivity::class.java))
         }
+        addMenu("wifi","Wireless & USB OTG") {
+            startActivity(Intent(this, WirelessShareActivity::class.java))
+        }
         addMenu("archive","APK Toolkit") {
             apkToolkitOpen = true
             apkToolkitScreen = ApkToolkitScreen(this) { apkToolkitOpen = false; apkToolkitScreen = null; render() }
