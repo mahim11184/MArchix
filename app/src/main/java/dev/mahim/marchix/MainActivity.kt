@@ -286,7 +286,7 @@ class MainActivity : ComponentActivity() {
             addView(text("Your files. Your space.", 12f, muted))
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) })
         top.addView(FrameLayout(this).apply {
-            addView(IconView("more", Color.WHITE), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            addView(IconView("more", ink), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
             setPadding(dp(10), dp(10), dp(10), dp(10))
             setOnClickListener { mainMenu() }
         })
@@ -399,7 +399,7 @@ class MainActivity : ComponentActivity() {
             background=getDrawable(R.drawable.bg_glass_card_elevated); elevation=dp(3).toFloat(); isClickable=true; isFocusable=true; installGlassPressScale(); setOnClickListener { action() }
         }
         val icon = FrameLayout(this).apply {
-            background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(211,239,255),Color.rgb(235,248,255))).apply { cornerRadius=dp(16).toFloat(); setStroke(dp(1),Color.WHITE) }
+            background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(235,245,255),Color.rgb(246,250,255))).apply { cornerRadius=dp(8).toFloat(); setStroke(dp(1),Color.rgb(218,230,242)) }
             addView(FileTypeIconView(this@MainActivity, kindOverride = "storage"), FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
         }
         card.addView(icon,LinearLayout.LayoutParams(dp(58),dp(58)).apply { setMargins(0,0,dp(14),0) })
@@ -852,7 +852,7 @@ class MainActivity : ComponentActivity() {
                     val chosen = selected.containsKey(key)
                     val item = row().apply {
                         setPadding(dp(12), dp(7), dp(10), dp(7))
-                        background = getDrawable(if (chosen) R.drawable.bg_glass_pill else R.drawable.bg_glass_panel)
+                        setBackgroundColor(if (chosen) paleBlue else Color.WHITE)
                         setOnClickListener {
                             if (selected.isNotEmpty()) toggleSelection(file)
                             else if (entry.directory) openDirectory(file) else openFile(file)
@@ -960,8 +960,8 @@ class MainActivity : ComponentActivity() {
         val panel = LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL; setPadding(dp(18),dp(22),dp(14),dp(18))
             background=GradientDrawable().apply {
-                setColor(Color.rgb(249,252,255))
-                cornerRadii=floatArrayOf(dp(24).toFloat(),dp(24).toFloat(),0f,0f,0f,0f,dp(24).toFloat(),dp(24).toFloat())
+                setColor(Color.WHITE)
+                cornerRadii=floatArrayOf(dp(12).toFloat(),dp(12).toFloat(),0f,0f,0f,0f,dp(12).toFloat(),dp(12).toFloat())
             }
             elevation=dp(18).toFloat(); setOnClickListener { }
         }
