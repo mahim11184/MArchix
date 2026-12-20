@@ -591,7 +591,7 @@ class MainActivity : ComponentActivity() {
         }
         val toolbar = row().apply {
             setPadding(dp(8), dp(5), dp(8), dp(5))
-            setBackgroundColor(Color.rgb(211, 231, 244))
+            background = getDrawable(R.drawable.bg_glass_panel)
         }
         toolbar.addView(iconButton("back") { goUp() })
         toolbar.addView(button("Tabs") {
@@ -611,7 +611,7 @@ class MainActivity : ComponentActivity() {
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setPadding(dp(10), dp(9), dp(10), dp(9))
-            background = rounded(Color.WHITE, Color.rgb(185, 211, 233), 12)
+            background = getDrawable(R.drawable.bg_glass_pill)
             isFocusableInTouchMode = true
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO ||
@@ -656,7 +656,7 @@ class MainActivity : ComponentActivity() {
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val bottom = row().apply {
             setPadding(dp(8), dp(5), dp(8), dp(5))
-            setBackgroundColor(Color.WHITE)
+            background = getDrawable(R.drawable.bg_glass_panel)
         }
         bottom.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
         bottom.addView(button("Copy") { copySelected(false) }, LinearLayout.LayoutParams(0, -2, 1f))
