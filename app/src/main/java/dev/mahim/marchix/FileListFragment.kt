@@ -370,9 +370,9 @@ class FileListFragment : Fragment() {
             val item = items[position]
             val ext = item.name.substringAfterLast('.', "").lowercase()
             holder.icon.setFileType(ext, item.directory)
-            holder.extension.text = if (item.directory) "FOLDER" else ".\${ext.ifBlank { "FILE" }.uppercase()}"
+            holder.extension.text = if (item.directory) "FOLDER" else ".${ext.ifBlank { "FILE" }.uppercase()}"
             holder.title.text = item.name
-            holder.detail.text = if (item.directory) "Folder" else "\${item.size} bytes"
+            holder.detail.text = if (item.directory) "Folder" else "${item.size} bytes"
             holder.itemView.alpha = if (isSelected(item.uri)) 0.68f else 1f
             holder.itemView.setOnClickListener { onClick(item) }
             holder.itemView.setOnLongClickListener { onLongClick(item) }
