@@ -67,7 +67,16 @@ class FileTypeIconView(
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
         paint.color = accent
-        if (directory || kind == "folder") {
+        if (kind == "storage") {
+            paint.style = Paint.Style.FILL
+            paint.color = accent
+            canvas.drawRoundRect(-19f, -13f, 19f, 15f, 5f, 5f, paint)
+            paint.color = Color.rgb(226, 239, 251)
+            canvas.drawRoundRect(-15f, -8f, 15f, 11f, 3f, 3f, paint)
+            paint.color = accent
+            canvas.drawCircle(-9f, 6f, 2f, paint)
+            canvas.drawCircle(9f, 6f, 2f, paint)
+        } else if (directory || kind == "folder") {
             val folder = Path().apply {
                 moveTo(-19f, -9f); lineTo(-5f, -9f); lineTo(0f, -4f)
                 lineTo(19f, -4f); quadraticTo(21f, -4f, 21f, -1f)
@@ -121,7 +130,13 @@ class FileTypeIconView(
                 paint.textSize = 8f
                 paint.typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
                 canvas.drawText("PDF", -8f, 15f, paint)
-            } else if (kind == "apk") {
+            } else if (kind == "download") {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 2.4f
+                canvas.drawLine(0f, -6f, 0f, 9f, paint)
+                canvas.drawLine(-6f, 3f, 0f, 9f, paint)
+                canvas.drawLine(0f, 9f, 6f, 3f, paint)
+            } else if (kind == "apk" || kind == "apps") {
                 paint.style = Paint.Style.FILL
                 paint.color = accent
                 canvas.drawCircle(0f, 5f, 4f, paint)
