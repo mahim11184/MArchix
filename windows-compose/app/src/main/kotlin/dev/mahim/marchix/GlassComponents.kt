@@ -11,13 +11,16 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pointerinput.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -41,38 +44,72 @@ fun GlassSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope
 }
 
 @Composable
-fun GlassFileRow(entry: FileEntry, selected: Boolean, onClick: () -> Unit, onDoubleClick: () -> Unit, onContext: (androidx.compose.ui.geometry.Offset) -> Unit) {
+fun GlassFileRow(
+    entry: FileEntry,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onDoubleClick: () -> Unit,
+    onContext: (androidx.compose.ui.geometry.Offset) -> Unit
+) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val elevation by animateDpAsState(if (hovered) 5.dp else 0.dp, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow), label = "rowElevation")
-    val scale by animateFloatAsState(if (hovered) 1.008f else 1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow), label = "rowScale")
+    val elevation by animateDpAsState(
+        if (hovered) 4.dp else 0.dp,
+        spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "rowElevation"
+    )
+    val scale by animateFloatAsState(
+        if (hovered) 1.006f else 1f,
+        spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "rowScale"
+    )
     var lastTap by remember { mutableLongStateOf(0L) }
     Row(
         Modifier.fillMaxWidth().padding(vertical = 2.dp).scale(scale)
-            .background(if (selected) Color(0x443B8BD8) else if (hovered) Color(0x223F9DE8) else Color.Transparent, RoundedCornerShape(9.dp))
-            .border(if (hovered || selected) 1.dp else 0.dp, if (selected) GlassAccent.copy(alpha = .6f) else GlassBorder, RoundedCornerShape(9.dp))
+            .background(
+                if (selected) Color(0x443B8BD8) else if (hovered) Color(0x223F9DE8) else Color.Transparent,
+                RoundedCornerShape(9.dp)
+            )
+            .border(
+                if (hovered || selected) 1.dp else 0.dp,
+                if (selected) GlassAccent.copy(alpha = .6f) else GlassBorder,
+                RoundedCornerShape(9.dp)
+            )
             .hoverable(interaction)
+            .pointerInput(entry.path) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (down.buttons.isSecondaryPressed) {
+                        onContext(down.position)
+                        waitForUpOrCancellation()
+                    } else {
+                        val up = waitForUpOrCancellation()
+                        if (up != null) {
+                            val now = System.currentTimeMillis()
+                            onClick()
+                            if (now - lastTap < 330) onDoubleClick()
+                            lastTap = now
+                        }
+                    }
+                }
+            }
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(if (entry.isDirectory) "▰" else "▤", color = if (entry.isDirectory) GlassAccent else GlassMuted, modifier = Modifier.width(28.dp))
-        Text(entry.name, color = GlassText, modifier = Modifier.weight(1f), maxLines = 1)
-        Text(if (entry.isDirectory) "Folder" else entry.extension.uppercase().ifBlank { "File" }, color = GlassMuted, modifier = Modifier.width(100.dp))
-        Text(if (entry.isDirectory) "—" else formatBytes(entry.size), color = GlassMuted, modifier = Modifier.width(90.dp))
-        androidx.compose.foundation.clickable
-        androidx.compose.foundation.gestures.detectTapGestures
-        androidx.compose.foundation.pointerInput(entry.path) {
-            androidx.compose.foundation.gestures.detectTapGestures(
-                onTap = {
-                    val now = System.currentTimeMillis()
-                    onClick()
-                    if (now - lastTap < 330) onDoubleClick()
-                    lastTap = now
-                },
-                onLongPress = { onContext(it) },
-                onPress = { }
-            )
-        }
+        androidx.compose.material.Text(
+            if (entry.isDirectory) "▰" else "▤",
+            color = if (entry.isDirectory) GlassAccent else GlassMuted,
+            modifier = Modifier.width(28.dp)
+        )
+        androidx.compose.material.Text(entry.name, color = GlassText, modifier = Modifier.weight(1f), maxLines = 1)
+        androidx.compose.material.Text(
+            if (entry.isDirectory) "Folder" else entry.extension.uppercase().ifBlank { "File" },
+            color = GlassMuted, modifier = Modifier.width(100.dp)
+        )
+        androidx.compose.material.Text(
+            if (entry.isDirectory) "—" else formatBytes(entry.size),
+            color = GlassMuted, modifier = Modifier.width(90.dp)
+        )
     }
 }
 
