@@ -1,0 +1,42 @@
+name: Build MArchix Compose for Windows
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'windows-compose/**'
+      - '.github/workflows/windows-compose.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Install WiX Toolset for MSI packaging
+        shell: powershell
+        run: choco install wixtoolset --no-progress -y
+      - name: Build Windows EXE and MSI
+        shell: powershell
+        run: gradle --no-daemon -p windows-compose :app:packageExe :app:packageMsi
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: MArchix-Compose-Windows-Installers
+          path: |
+            windows-compose/app/build/compose/binaries/main/exe/*.exe
+            windows-compose/app/build/compose/binaries/main/msi/*.msi
+          if-no-files-found: error
+          retention-days: 14
