@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- MArchix stages files in cache before handing a temporary read-only URI to other apps. -->
     <cache-path name="shared_cache" path="." />
     <files-path name="internal_files" path="." />
     <external-cache-path name="external_cache" path="." />
