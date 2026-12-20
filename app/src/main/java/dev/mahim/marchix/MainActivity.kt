@@ -299,97 +299,59 @@ class MainActivity : ComponentActivity() {
         val frame = FrameLayout(this)
         page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(20))
-            setBackgroundResource(R.drawable.bg_ambient_backdrop)
+            setPadding(dp(16), dp(8), dp(16), dp(20))
+            setBackgroundColor(Color.WHITE)
         }
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(239, 247, 255), Color.rgb(225, 239, 253))
-            ).apply {
-                cornerRadius = dp(10).toFloat()
-                setStroke(dp(1), Color.rgb(211, 226, 241))
-            }
+        // Plain Android-style app bar: no hero card, gradients or decorative tiles.
+        val header = row().apply {
+            minimumHeight = dp(56)
+            setPadding(dp(2), 0, 0, 0)
         }
-        val top = row()
-        top.addView(FileTypeIconView(this, kindOverride = "storage"), LinearLayout.LayoutParams(dp(48), dp(48)))
-        top.addView(LinearLayout(this@MainActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(text("MArchix", 24f, ink, true))
-            addView(text("Your files. Your space.", 12f, muted))
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) })
-        top.addView(FrameLayout(this).apply {
-            addView(IconView("more", ink), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            setOnClickListener { mainMenu() }
+        header.addView(FileTypeIconView(this, kindOverride = "storage"), LinearLayout.LayoutParams(dp(30), dp(30)))
+        header.addView(text("MArchix", 20f, ink, true), LinearLayout.LayoutParams(0, -2, 1f).apply {
+            leftMargin = dp(10)
         })
-        header.addView(top)
-        header.addView(text("Manage storage across your devices", 13f, muted).apply {
-            setPadding(0, dp(16), 0, 0)
-        })
-        page.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
+        header.addView(iconButton("more") { mainMenu() })
+        page.addView(header)
+        page.addView(View(this).apply { setBackgroundColor(Color.rgb(232, 235, 239)) },
+            LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(20) })
 
-        page.addView(text("STORAGE LOCATIONS", 11f, accent, true).apply {
-            setPadding(dp(4), 0, 0, dp(10))
+        page.addView(text("Storage", 16f, ink, true).apply {
+            setPadding(dp(2), 0, 0, dp(10))
         })
         val drives = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         drives.addView(storageTile("Internal storage", Environment.getExternalStorageDirectory(), false) {
             if (hasAllFilesAccess()) useAllFilesRoot() else if (root == null) requestAllFilesAccess()
             resetPanels(root)
             render()
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         removableStorageRoots().forEachIndexed { index, drive ->
             drives.addView(storageTile(if (index == 0) "SD card" else "USB drive", drive, true) {
                 openStorageVolume(drive)
-            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
         page.addView(drives)
 
-        page.addView(text("QUICK ACCESS", 11f, accent, true).apply {
-            setPadding(dp(4), dp(12), 0, dp(10))
+        page.addView(text("Quick access", 16f, ink, true).apply {
+            setPadding(dp(2), dp(24), 0, dp(8))
         })
-        val shortcuts = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        val downloads = row().apply {
+            minimumHeight = dp(58)
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openHomeFolder("Download") }
         }
-        val entries = listOf(
-            Triple("download", "Downloads", "Download"),
-            Triple("image", "Images", "DCIM"),
-            Triple("audio", "Audio", "Music"),
-            Triple("video", "Videos", "Movies")
-        )
-        entries.forEach { (icon, label, folder) ->
-            shortcuts.addView(homeShortcut(icon, label, accent) { openHomeFolder(folder) },
-                LinearLayout.LayoutParams(0, dp(112), 1f).apply {
-                    marginStart = dp(3)
-                    marginEnd = dp(3)
-                })
-        }
-        page.addView(shortcuts)
-
-        val cleanup = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = getDrawable(R.drawable.bg_glass_card_elevated)
-            installGlassPressScale()
-            setOnClickListener { openStorageCleanup() }
-        }
-        cleanup.addView(FileTypeIconView(this, kindOverride = "storage"), LinearLayout.LayoutParams(dp(42), dp(42)))
-        cleanup.addView(LinearLayout(this@MainActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(text("Storage cleanup", 14f, ink, true))
-            addView(text("Find temporary files and review app storage", 11f, muted))
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) })
-        cleanup.addView(text("›", 27f, accent, true))
-        page.addView(cleanup, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(18)
-            bottomMargin = dp(12)
-        })
+        downloads.addView(FileTypeIconView(this, kindOverride = "download"), LinearLayout.LayoutParams(dp(34), dp(34)))
+        downloads.addView(text("Downloads", 15f, ink).apply {
+            setPadding(dp(14), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        downloads.addView(IconView("back", muted).apply { rotation = 180f },
+            LinearLayout.LayoutParams(dp(20), dp(20)))
+        page.addView(downloads)
+        page.addView(View(this).apply { setBackgroundColor(Color.rgb(235, 238, 242)) },
+            LinearLayout.LayoutParams(-1, dp(1)))
 
         val scroll = ScrollView(this).apply {
             clipToPadding = false
@@ -398,6 +360,9 @@ class MainActivity : ComponentActivity() {
         }
         frame.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         setContentView(frame)
+        window.statusBarColor = Color.WHITE
+        window.navigationBarColor = Color.WHITE
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
     }
 
     private fun applyGlassInsets(root: View) {
