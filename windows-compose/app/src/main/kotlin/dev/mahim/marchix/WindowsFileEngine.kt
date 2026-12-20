@@ -209,7 +209,7 @@ class WindowsFileEngine {
                 if (entry.isDirectory) Files.createDirectories(output)
                 else {
                     Files.createDirectories(output.parent)
-                    zip.getInputStream(entry).use { input -> Files.newOutputStream(output).use(input::copyTo) }
+                    zip.getInputStream(entry).use { input -> Files.newOutputStream(output).use { out -> input.copyTo(out) } }
                 }
                 withContext(Dispatchers.Main) { onProgress(((index + 1) * 100) / entries.size.coerceAtLeast(1)) }
             }
