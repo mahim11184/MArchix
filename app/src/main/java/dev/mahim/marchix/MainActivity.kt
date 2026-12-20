@@ -285,6 +285,15 @@ class MainActivity : ComponentActivity() {
         setContentView(frame)
     }
 
+
+    private fun applyGlassInsets(root: View) {
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+    }
+
     private fun openStorageCleanup() {
         setContentView(StorageCleanerScreen(this) { render() }.createView())
     }
