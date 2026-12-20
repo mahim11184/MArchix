@@ -46,7 +46,5 @@ dependencies {
  implementation("com.google.android.material:material:1.12.0")
  implementation("androidx.recyclerview:recyclerview:1.4.0")
  implementation("com.google.zxing:core:3.5.3")
- // Local Wi-Fi HTTP file transfer and QR connection code
- implementation("org.nanohttpd:nanohttpd:2.3.1")
  implementation("com.google.zxing:core:3.5.3")
 }
