@@ -662,11 +662,6 @@ class MainActivity : ComponentActivity() {
             background = getDrawable(R.drawable.bg_glass_panel)
         }
         toolbar.addView(iconButton("back") { goUp() })
-        toolbar.addView(button("Dual panel") {
-            startActivity(Intent(this, TabbedBrowserActivity::class.java).putExtra(
-                TabbedBrowserActivity.EXTRA_START_PATH, current()?.uri?.toString()
-            ))
-        })
         val address = EditText(this).apply {
             val currentFilePath = current()?.uri?.takeIf { it.scheme == "file" }?.path
             val displayPath = currentFilePath ?: current()?.uri?.toString() ?: Environment.getExternalStorageDirectory().absolutePath
@@ -721,6 +716,26 @@ class MainActivity : ComponentActivity() {
         val scroll = ScrollView(this)
         listing = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(listing)
+        var swipeDownX = 0f
+        var swipeDownY = 0f
+        scroll.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    swipeDownX = event.x
+                    swipeDownY = event.y
+                    false
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val dx = event.x - swipeDownX
+                    val dy = event.y - swipeDownY
+                    if (kotlin.math.abs(dx) > dp(72) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
+                        switchPanel(if (dx < 0f) 1 else 0)
+                        true
+                    } else false
+                }
+                else -> false
+            }
+        }
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val bottom = row().apply {
             setPadding(dp(8), dp(5), dp(8), dp(5))
@@ -732,60 +747,39 @@ class MainActivity : ComponentActivity() {
         bottom.addView(button("Paste") { paste() }, LinearLayout.LayoutParams(0, -2, 1f))
         bottom.addView(button("Select all") { selectAll() }, LinearLayout.LayoutParams(0, -2, 1f))
         page.addView(bottom)
+        val panelSwitcher = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(5), 0, dp(7))
+            setBackgroundColor(Color.WHITE)
+        }
+        repeat(2) { panelIndex ->
+            panelSwitcher.addView(TextView(this).apply {
+                text = if (activePanel == panelIndex) "●" else "○"
+                textSize = 15f
+                gravity = Gravity.CENTER
+                setTextColor(if (activePanel == panelIndex) accent else Color.rgb(170, 180, 190))
+                setPadding(dp(12), 0, dp(12), 0)
+                contentDescription = if (panelIndex == 0) "Left file panel" else "Right file panel"
+                setOnClickListener { switchPanel(panelIndex) }
+            }, LinearLayout.LayoutParams(dp(42), dp(28)))
+        }
+        page.addView(panelSwitcher)
         frame.addView(page, FrameLayout.LayoutParams(-1, -1))
-        val scrim = View(this).apply {
-            setBackgroundColor(Color.argb(145, 3, 8, 16))
-            visibility = View.GONE
-        }
-        frame.addView(scrim, FrameLayout.LayoutParams(-1, -1))
-        val createCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(12))
-            background = getDrawable(R.drawable.bg_glass_card_elevated)
-            elevation = dp(14).toFloat()
-            transitionName = "marchix_fab_morph"
-            addView(text("Create", 17f, Color.WHITE, true).apply { setPadding(dp(4), dp(2), dp(4), dp(10)) })
-        }
-        fun createAction(label: String, action: () -> Unit) {
-            val entry = TextView(this).apply {
-                text = label
-                textSize = 14f
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(12), dp(12), dp(12))
-                background = getDrawable(R.drawable.bg_glass_pill)
-                installGlassPressScale()
-                setOnClickListener {
-                    fabMorphController?.collapse()
-                    action()
-                }
-            }
-            createCard.addView(entry, LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(6) })
-        }
-        createAction("New Folder") { createFolder() }
-        createAction("New File") { createTextFile() }
-        createAction("Create Archive") { createZipSelected() }
-        createAction("Wi-Fi Share") { startActivity(Intent(this, WirelessShareActivity::class.java)) }
-        frame.addView(createCard, FrameLayout.LayoutParams(dp(252), -2, Gravity.BOTTOM or Gravity.END).apply {
-            setMargins(0, 0, dp(22), dp(24))
-        })
         val fab = TextView(this).apply {
             text = "+"
             textSize = 30f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = getDrawable(R.drawable.bg_glass_pill)
-            elevation = dp(8).toFloat()
-            transitionName = "marchix_fab_morph"
+            background = rounded(accent, radius = 30)
+            elevation = dp(5).toFloat()
             installGlassPressScale()
         }
         frame.addView(fab, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.BOTTOM or Gravity.END).apply {
-            setMargins(0, 0, dp(22), dp(24))
+            setMargins(0, 0, dp(18), dp(44))
         })
         mainFab = fab
-        fabMorphController = FabMorphController(this, fab, createCard, scrim, frame)
         fab.setOnClickListener {
-            if (clipboard.isNotEmpty()) paste() else fabMorphController?.expand()
+            if (clipboard.isNotEmpty()) paste() else createMenu()
         }
         updateFabForClipboard()
         setContentView(frame)
@@ -948,19 +942,23 @@ class MainActivity : ComponentActivity() {
 
     private fun goUp() {
         if (selected.isNotEmpty()) { selected.clear(); renderItems(); return }
-        if (stack.size > 1) { stack.removeAt(stack.lastIndex); query = ""; render() }
-        else showHome()
+        val paths = activeStack()
+        if (paths.size > 1) { paths.removeAt(paths.lastIndex); query = ""; render() }
+        else if (activePanel == 1) switchPanel(0) else showHome()
     }
-    private fun showHome() { stack.clear(); render() }
+    private fun showHome() { resetPanels(null); render() }
     @Deprecated("Back navigation")
     override fun onBackPressed() {
-        if (fabMorphController?.isExpanded == true) { fabMorphController?.collapse(); return }
         if (apkToolkitOpen) { apkToolkitOpen = false; apkToolkitScreen = null; render(); return }
         if (viewerOpen) { viewerOpen = false; render(); return }
         if (selected.isNotEmpty()) { selected.clear(); renderItems() }
         else if (query.isNotEmpty()) { query = ""; search.setText(""); }
-        else if (stack.size > 1) { stack.removeAt(stack.lastIndex); render() }
-        else super.onBackPressed()
+        else {
+            val paths = activeStack()
+            if (paths.size > 1) { paths.removeAt(paths.lastIndex); render() }
+            else if (activePanel == 1) switchPanel(0)
+            else super.onBackPressed()
+        }
     }
     private fun refresh() { renderItems(); Toast.makeText(this, "Refreshed", Toast.LENGTH_SHORT).show() }
 
@@ -1181,7 +1179,6 @@ class MainActivity : ComponentActivity() {
         fab.text = if (hasClipboard) "Paste" else "+"
         fab.textSize = if (hasClipboard) 14f else 30f
         fab.contentDescription = if (hasClipboard) "Paste copied or cut items here" else "Create"
-        fabMorphController?.collapse()
     }
 
     private fun paste() {
