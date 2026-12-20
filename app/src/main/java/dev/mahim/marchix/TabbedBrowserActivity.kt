@@ -120,7 +120,7 @@ class TabbedBrowserActivity : FragmentActivity() {
         toolbar.addView(TextView(this).apply {
             text = "MArchix • Tabs"
             textSize = 18f
-            setTextColor(Color.rgb(31, 77, 117))
+            setTextColor(Color.WHITE)
             setPadding(8, 8, 8, 8)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         toolbar.addView(toolbarButton("+") { addTab() })
@@ -147,7 +147,7 @@ class TabbedBrowserActivity : FragmentActivity() {
         pasteBar.addView(TextView(this).apply {
             text = "Clipboard ready"
             textSize = 13f
-            setTextColor(Color.rgb(40, 83, 120))
+            setTextColor(Color.rgb(205, 218, 233))
         }, LinearLayout.LayoutParams(0, -2, 1f))
         pasteBar.addView(toolbarButton("Paste here") {
             adapter.fragmentAt(pager.currentItem)?.pasteClipboard()
@@ -160,9 +160,9 @@ class TabbedBrowserActivity : FragmentActivity() {
         text = label
         textSize = 12f
         gravity = Gravity.CENTER
-        setTextColor(Color.rgb(24, 112, 177))
+        setTextColor(Color.rgb(133, 204, 255))
         setPadding(10, 12, 10, 12)
-        setOnClickListener { action() }
+        installGlassPressScale()\n        setOnClickListener { action() }
     }
 
     private fun addTab() {
