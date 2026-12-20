@@ -5,10 +5,6 @@
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
- <uses-permission android:name="android.permission.INTERNET" />
- <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
- <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
- <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
  <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
@@ -22,8 +18,6 @@
    android:grantUriPermissions="true">
    <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
   </provider>
-  <service android:name=".TransferServerService" android:exported="false" android:foregroundServiceType="dataSync" />
-  <activity android:name=".TransferActivity" android:exported="false" />
   <activity android:name=".ToolsActivity" android:exported="false" />
   <activity android:name=".WirelessShareActivity" android:exported="false" />
   <service android:name=".WirelessShareService" android:exported="false" android:foregroundServiceType="dataSync" />
