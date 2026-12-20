@@ -224,6 +224,42 @@ class MainActivity : ComponentActivity() {
         if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
     }
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+    private inner class PanelSwipeScrollView(context: Context) : ScrollView(context) {
+        private var startX = 0f
+        private var startY = 0f
+        private var horizontalSwipe = false
+
+        override fun onInterceptTouchEvent(event: android.view.MotionEvent): Boolean {
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    startX = event.x
+                    startY = event.y
+                    horizontalSwipe = false
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = event.x - startX
+                    val dy = event.y - startY
+                    if (kotlin.math.abs(dx) > dp(72) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
+                        horizontalSwipe = true
+                        return true
+                    }
+                }
+            }
+            return super.onInterceptTouchEvent(event)
+        }
+
+        override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+            if (event.actionMasked == android.view.MotionEvent.ACTION_UP && horizontalSwipe) {
+                val dx = event.x - startX
+                horizontalSwipe = false
+                switchPanel(if (dx < 0f) 1 else 0)
+                return true
+            }
+            if (event.actionMasked == android.view.MotionEvent.ACTION_CANCEL) horizontalSwipe = false
+            return super.onTouchEvent(event)
+        }
+    }
+
     private fun text(value: String, size: Float = 14f, color: Int = ink, bold: Boolean = false) =
         TextView(this).apply {
             text = value; textSize = size; setTextColor(color)
@@ -712,29 +748,9 @@ class MainActivity : ComponentActivity() {
         })
         selectionLabel = text("", 11f, muted).apply { setPadding(dp(16), dp(4), dp(16), dp(4)) }
         page.addView(selectionLabel)
-        val scroll = ScrollView(this)
+        val scroll = PanelSwipeScrollView(this)
         listing = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(listing)
-        var swipeDownX = 0f
-        var swipeDownY = 0f
-        scroll.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    swipeDownX = event.x
-                    swipeDownY = event.y
-                    false
-                }
-                android.view.MotionEvent.ACTION_UP -> {
-                    val dx = event.x - swipeDownX
-                    val dy = event.y - swipeDownY
-                    if (kotlin.math.abs(dx) > dp(72) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
-                        switchPanel(if (dx < 0f) 1 else 0)
-                        true
-                    } else false
-                }
-                else -> false
-            }
-        }
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val bottom = row().apply {
             setPadding(dp(8), dp(5), dp(8), dp(5))
