@@ -16,6 +16,7 @@ import java.io.FileOutputStream
 import java.net.NetworkInterface
 import java.net.URLEncoder
 import java.util.Collections
+import java.util.UUID
 
 class TransferServerService : Service() {
     companion object {
@@ -52,10 +53,12 @@ class TransferServerService : Service() {
         if (server == null) {
             try {
                 val root = sharingRoot()
+                val token = UUID.randomUUID().toString().replace("-", "")
                 val instance = object : NanoHTTPD("0.0.0.0", PORT) {
                     override fun serve(session: IHTTPSession): Response {
                         return try {
                             val params = session.parameters
+                            if (params["key"]?.firstOrNull() != token) return newFixedLengthResponse(Response.Status.FORBIDDEN, MIME_PLAINTEXT, "Invalid sharing key")
                             val relative = params["path"]?.firstOrNull().orEmpty()
                             val target = safeFile(root, relative)
                                 ?: return newFixedLengthResponse(Response.Status.FORBIDDEN, MIME_PLAINTEXT, "Path denied")
@@ -81,9 +84,9 @@ class TransferServerService : Service() {
                                     val rel = if (base.isBlank()) child.name else "$base/${child.name}"
                                     val href = URLEncoder.encode(rel, "UTF-8")
                                     val label = child.name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                                    "<li><a href='/?path=$href'>${if (child.isDirectory) "📁 " else "📄 "}$label</a>${if (child.isFile) " <small>(${child.length()} bytes)</small>" else ""}</li>"
+                                    "<li><a href='/?path=$href&key=$token'>${if (child.isDirectory) "📁 " else "📄 "}$label</a>${if (child.isFile) " <small>(${child.length()} bytes)</small>" else ""}</li>"
                                 }
-                                val html = """<!doctype html><meta name="viewport" content="width=device-width"><title>MArchix Share</title><style>body{font:16px system-ui;margin:24px;color:#17324d}a{color:#1676bd}li{padding:8px 0}section{background:#eef7ff;padding:16px;border-radius:14px}button{padding:10px 16px;background:#1676bd;color:white;border:0;border-radius:10px}</style><h2>MArchix file sharing</h2><p>Folder: /${base}</p><section><input id="f" type="file" multiple><button onclick="send()">Upload</button><p id="s"></p></section><ul>$rows</ul><script>async function send(){let fs=document.getElementById('f').files;for(let f of fs){let r=await fetch('/upload?path=${URLEncoder.encode(base, "UTF-8")}&name='+encodeURIComponent(f.name),{method:'POST',body:f});document.getElementById('s').textContent=await r.text();if(!r.ok)break;}location.reload();}</script>"""
+                                val html = """<!doctype html><meta name="viewport" content="width=device-width"><title>MArchix Share</title><style>body{font:16px system-ui;margin:24px;color:#17324d}a{color:#1676bd}li{padding:8px 0}section{background:#eef7ff;padding:16px;border-radius:14px}button{padding:10px 16px;background:#1676bd;color:white;border:0;border-radius:10px}</style><h2>MArchix file sharing</h2><p>Folder: /${base}</p><section><input id="f" type="file" multiple><button onclick="send()">Upload</button><p id="s"></p></section><ul>$rows</ul><script>async function send(){let fs=document.getElementById('f').files;for(let f of fs){let r=await fetch('/upload?path=${URLEncoder.encode(base, "UTF-8")}&key=$token&name='+encodeURIComponent(f.name),{method:'POST',body:f});document.getElementById('s').textContent=await r.text();if(!r.ok)break;}location.reload();}</script>"""
                                 return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html)
                             }
                             if (!target.isFile || !target.canRead()) return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "File not found")
@@ -96,12 +99,12 @@ class TransferServerService : Service() {
                 }
                 instance.start(SOCKET_READ_TIMEOUT, false)
                 server = instance
-                val url = "http://${localIpv4Address()}:$PORT/"
+                val url = "http://${localIpv4Address()}:$PORT/?key=$token"
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(PREF_URL, url).putString("root", root.absolutePath).apply()
                 sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).putExtra(EXTRA_URL, url).putExtra(EXTRA_ROOT, root.absolutePath))
             } catch (e: Exception) {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(PREF_URL).apply()
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopForeground(true)
                 stopSelf()
             }
         }
