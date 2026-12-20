@@ -188,15 +188,25 @@ class Module4Activity : FragmentActivity() {
         val analyzer=AppStorageAnalyzer(this)
         if(!analyzer.hasUsageAccess()) root.addView(action("Grant Usage Access") { startActivity(analyzer.usageAccessIntent()) })
         root.addView(action("Scan installed apps") {
-            root.addView(label("Scanning…"))
-            analyzer.scan(false,{ done,totalApps -> runOnUiThread { } }) { apps ->
-                runOnUiThread {
-                    root.removeViews(4, (root.childCount-4).coerceAtLeast(0))
-                    apps.sortedByDescending { it.totalBytes }.take(50).forEach { app ->
-                        root.addView(label("${app.label} — ${format(app.totalBytes)}"))
+            val scanStatus = label("Scanning installed apps…")
+            root.addView(scanStatus)
+            analyzer.scan(
+                includeSystem = false,
+                onProgress = { done, totalApps, name ->
+                    runOnUiThread { scanStatus.text = "Scanning $done / $totalApps • $name" }
+                },
+                onDone = { apps ->
+                    runOnUiThread {
+                        scanStatus.text = "Scan complete • ${apps.size} apps"
+                        apps.take(50).forEach { app ->
+                            root.addView(label("${app.label} — ${format(app.totalBytes)}"))
+                        }
                     }
+                },
+                onError = { error ->
+                    runOnUiThread { scanStatus.text = error }
                 }
-            }
+            )
         })
     }
     private fun format(n:Long):String {
