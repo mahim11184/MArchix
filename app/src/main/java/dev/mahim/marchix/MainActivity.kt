@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
     private var apkToolkitOpen = false
     private var apkToolkitScreen: ApkToolkitScreen? = null
     private var fabMorphController: FabMorphController? = null
+    private var mainFab: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -594,7 +595,7 @@ class MainActivity : ComponentActivity() {
             background = getDrawable(R.drawable.bg_glass_panel)
         }
         toolbar.addView(iconButton("back") { goUp() })
-        toolbar.addView(button("Tabs") {
+        toolbar.addView(button("Dual panel") {
             startActivity(Intent(this, TabbedBrowserActivity::class.java).putExtra(
                 TabbedBrowserActivity.EXTRA_START_PATH, current()?.uri?.toString()
             ))
@@ -714,8 +715,12 @@ class MainActivity : ComponentActivity() {
         frame.addView(fab, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.BOTTOM or Gravity.END).apply {
             setMargins(0, 0, dp(22), dp(24))
         })
+        mainFab = fab
         fabMorphController = FabMorphController(this, fab, createCard, scrim, frame)
-        fab.setOnClickListener { fabMorphController?.expand() }
+        fab.setOnClickListener {
+            if (clipboard.isNotEmpty()) paste() else fabMorphController?.expand()
+        }
+        updateFabForClipboard()
         setContentView(frame)
         renderItems()
     }
@@ -1048,10 +1053,10 @@ class MainActivity : ComponentActivity() {
         actions += SpringGlassMenu.Entry("Select") { toggleSelection(file) }
         if (!readOnly) {
             actions += SpringGlassMenu.Entry("Rename") { rename(file) }
-            actions += SpringGlassMenu.Entry("Cut") { clipboard = listOf(file); cutMode = true; toast("Ready to move. Navigate to a folder and tap Paste.") }
+            actions += SpringGlassMenu.Entry("Cut") { clipboard = listOf(file); cutMode = true; updateFabForClipboard(); toast("Ready to move. Tap Paste in the floating button.") }
             actions += SpringGlassMenu.Entry("Delete") { confirmDelete(listOf(file)) }
         }
-        actions += SpringGlassMenu.Entry("Copy") { clipboard = listOf(file); cutMode = false; toast("Copied. Navigate to a folder and tap Paste.") }
+        actions += SpringGlassMenu.Entry("Copy") { clipboard = listOf(file); cutMode = false; updateFabForClipboard(); toast("Copied. Tap Paste in the floating button.") }
         actions += SpringGlassMenu.Entry("Share") { share(file) }
         actions += SpringGlassMenu.Entry("Details") { details(file) }
         if (!file.isDirectory && extension(file) in listOf("zip", "zipx", "apk", "apks", "xapk")) {
@@ -1084,9 +1089,19 @@ class MainActivity : ComponentActivity() {
     private fun copySelected(cut: Boolean) {
         if (selected.isEmpty()) { toast("Long-press files to select them first"); return }
         clipboard = selectedFiles(); cutMode = cut
+        updateFabForClipboard()
         toast(if (cut) "Selected items ready to move" else "Selected items copied")
         clearSelection()
     }
+    private fun updateFabForClipboard() {
+        val fab = mainFab ?: return
+        val hasClipboard = clipboard.isNotEmpty()
+        fab.text = if (hasClipboard) "Paste" else "+"
+        fab.textSize = if (hasClipboard) 14f else 30f
+        fab.contentDescription = if (hasClipboard) "Paste copied or cut items here" else "Create"
+        fabMorphController?.collapse()
+    }
+
     private fun paste() {
         val target = current() ?: return
         if (clipboard.isEmpty()) { toast("Clipboard is empty"); return }
@@ -1100,7 +1115,7 @@ class MainActivity : ComponentActivity() {
                 }
             } catch (_: Exception) {}
         }
-        clipboard = emptyList(); cutMode = false; renderItems(); toast("$ok item(s) pasted")
+        clipboard = emptyList(); cutMode = false; updateFabForClipboard(); renderItems(); toast("$ok item(s) pasted")
     }
     private fun uniqueName(parent: DocumentFile, name: String): String {
         if (parent.findFile(name) == null) return name
