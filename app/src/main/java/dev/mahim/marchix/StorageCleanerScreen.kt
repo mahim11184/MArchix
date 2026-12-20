@@ -10,10 +10,10 @@ import android.widget.*
 import java.util.Locale
 
 class StorageCleanerScreen(private val context: Context, private val onBack: () -> Unit) {
-    private val blue = Color.rgb(69, 164, 242)
-    private val ink = Color.rgb(235, 244, 255)
-    private val muted = Color.rgb(157, 179, 204)
-    private val panel = Color.rgb(22, 34, 50)
+    private val blue = Color.rgb(33, 126, 210)
+    private val ink = Color.rgb(31, 41, 55)
+    private val muted = Color.rgb(103, 115, 130)
+    private val panel = Color.WHITE
     private val scanner = JunkScanner(context)
     private val analyzer = AppStorageAnalyzer(context)
     private val checked = linkedSetOf<String>()
@@ -29,7 +29,7 @@ class StorageCleanerScreen(private val context: Context, private val onBack: () 
     private var scanGeneration = 0
 
     fun createView(): View {
-        host = FrameLayout(context).apply { setBackgroundColor(Color.rgb(9, 16, 27)) }
+        host = FrameLayout(context).apply { setBackgroundColor(Color.rgb(247, 249, 252)) }
         showCleanup()
         return host
     }
@@ -264,13 +264,13 @@ class StorageCleanerScreen(private val context: Context, private val onBack: () 
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(16), dp(18), dp(18))
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(23, 83, 137), Color.rgb(20, 43, 69))).apply { cornerRadius = dp(22).toFloat() }
+                intArrayOf(Color.rgb(239, 247, 255), Color.rgb(225, 239, 253))).apply { cornerRadius = dp(10).toFloat(); setStroke(dp(1), Color.rgb(211, 226, 241)) }
         }
         val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(action("‹") { if (title == "Storage cleanup") { scanner.cancel(); onBack() } else showCleanup() })
-        top.addView(label(title, 21f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(label(title, 21f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
         box.addView(top)
-        box.addView(label(subtitle, 12f, Color.rgb(190, 215, 239)))
+        box.addView(label(subtitle, 12f, muted))
         return box.apply { (layoutParams as? LinearLayout.LayoutParams)?.bottomMargin = dp(12) }
     }
 
@@ -291,15 +291,15 @@ class StorageCleanerScreen(private val context: Context, private val onBack: () 
 
     private fun cardBackground() = GradientDrawable().apply {
         setColor(panel)
-        cornerRadius = dp(16).toFloat()
-        setStroke(dp(1), Color.rgb(43, 65, 88))
+        cornerRadius = dp(8).toFloat()
+        setStroke(dp(1), Color.rgb(224, 231, 239))
     }
 
     private fun action(value: String, click: () -> Unit) = TextView(context).apply {
         text = value
         textSize = if (value == "‹") 28f else 12f
         gravity = Gravity.CENTER
-        setTextColor(Color.rgb(153, 210, 255))
+        setTextColor(blue)
         setPadding(dp(10), dp(10), dp(10), dp(10))
         setOnClickListener { click() }
     }
