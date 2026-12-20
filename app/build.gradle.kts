@@ -45,4 +45,7 @@ dependencies {
  implementation("androidx.viewpager2:viewpager2:1.1.0")
  implementation("com.google.android.material:material:1.12.0")
  implementation("androidx.recyclerview:recyclerview:1.4.0")
+ // Local Wi-Fi HTTP file transfer and QR connection code
+ implementation("org.nanohttpd:nanohttpd:2.3.1")
+ implementation("com.google.zxing:core:3.5.3")
 }
