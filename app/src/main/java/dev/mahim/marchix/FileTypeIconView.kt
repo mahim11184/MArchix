@@ -107,18 +107,18 @@ class FileTypeIconView(
             canvas.drawLine(-8f, 1f, 8f, 1f, paint)
             canvas.drawLine(-8f, 7f, 8f, 7f, paint)
             canvas.drawLine(-8f, 13f, 4f, 13f, paint)
-            if (kind == "image") {
+            if (kind in setOf("image", "png", "jpg", "jpeg", "webp", "gif", "bmp")) {
                 paint.style = Paint.Style.FILL
                 canvas.drawCircle(-6f, -6f, 2.5f, paint)
                 paint.style = Paint.Style.STROKE
                 canvas.drawLine(-9f, 0f, -3f, -5f, paint)
                 canvas.drawLine(-3f, -5f, 2f, 0f, paint)
-            } else if (kind == "video") {
+            } else if (kind in setOf("video", "mp4", "mkv", "webm", "avi", "mov")) {
                 paint.style = Paint.Style.FILL
                 paint.color = accent
                 val play = Path().apply { moveTo(-3f, -5f); lineTo(7f, 0f); lineTo(-3f, 5f); close() }
                 canvas.drawPath(play, paint)
-            } else if (kind == "audio") {
+            } else if (kind in setOf("audio", "mp3", "wav", "ogg", "m4a", "flac")) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 2.5f
                 canvas.drawLine(0f, -5f, 0f, 9f, paint)
@@ -142,7 +142,7 @@ class FileTypeIconView(
                 canvas.drawCircle(0f, 5f, 4f, paint)
                 canvas.drawLine(-6f, -2f, -10f, -7f, paint)
                 canvas.drawLine(6f, -2f, 10f, -7f, paint)
-            } else if (kind in setOf("zip", "rar", "7z", "archive")) {
+            } else if (kind in setOf("zip", "rar", "7z", "tar", "gz", "archive")) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 2f
                 canvas.drawLine(0f, -7f, 0f, 13f, paint)
