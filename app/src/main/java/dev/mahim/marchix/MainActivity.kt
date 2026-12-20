@@ -804,7 +804,7 @@ class MainActivity : ComponentActivity() {
                              SpringGlassMenu(this@MainActivity, actions).show(anchorX, anchorY)
                              true
                          }
-                         installGlassPressScale()
+                         installGlassPressScale { x, y -> pressRawX = x; pressRawY = y }
                     }
                     val iconName = if (chosen) "selected" else if (entry.directory) "folder" else iconKind(file)
                     val iconTint = if (chosen) accent else if (entry.directory) Color.rgb(230, 166, 67) else Color.rgb(91, 139, 183)
