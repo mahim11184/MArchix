@@ -34,7 +34,13 @@ object TabSessionStore {
                 for (j in 0 until selectedJson.length()) selectedJson.optString(j).takeIf { it.isNotBlank() }?.let(selected::add)
                 result += TabSession(item.optLong("id", i + 1L), paths, selected, item.optInt("scroll", 0).coerceAtLeast(0))
             }
-            result.ifEmpty { defaults(defaultPath) }
+            when {
+                result.isEmpty() -> defaults(defaultPath)
+                result.size == 1 -> result.apply {
+                    add(TabSession((first().id + 1L), mutableListOf(defaultPath)))
+                }
+                else -> result.take(2).toMutableList()
+            }
         } catch (_: Exception) { defaults(defaultPath) }
     }
 
@@ -45,7 +51,7 @@ object TabSessionStore {
 
     fun save(context: Context, sessions: List<TabSession>) {
         val array = JSONArray()
-        sessions.take(5).forEach { session ->
+        sessions.take(2).forEach { session ->
             val item = JSONObject()
             item.put("id", session.id)
             item.put("paths", JSONArray(session.paths))
