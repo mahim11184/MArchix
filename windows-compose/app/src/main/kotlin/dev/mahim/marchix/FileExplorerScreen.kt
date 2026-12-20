@@ -306,7 +306,20 @@ fun FileExplorerScreen(
                             BasicTextField(addressText, { addressText = it }, Modifier.weight(1f).background(Color(0xFF252D38), RoundedCornerShape(8.dp)).padding(9.dp), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = GlassText))
                             TextButton(onClick = { runCatching { refresh(Path.of(addressText), true) }; addressEdit = false }) { Text("Go", color = GlassAccent) }
                         } else {
-                            Text(if (zipArchive != null) "ZIP: " + zipArchive else currentPath.toString(), color = GlassText, modifier = Modifier.weight(1f).clickable { addressText = currentPath.toString(); addressEdit = true }, maxLines = 1)
+                            if (zipArchive != null) {
+                                Text("ZIP: " + zipArchive, color = GlassText, modifier = Modifier.weight(1f).clickable { addressText = zipArchive.toString(); addressEdit = true }, maxLines = 1)
+                            } else {
+                                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                                    val root = currentPath.root
+                                    if (root != null) Text(root.toString(), color = GlassAccent, modifier = Modifier.clickable { refresh(root, true) })
+                                    var cursor: Path? = root
+                                    currentPath.forEach { part ->
+                                        cursor = if (cursor == null) part else cursor!!.resolve(part)
+                                        val segmentPath = cursor!!
+                                        Text("  ›  " + part.toString(), color = GlassText, modifier = Modifier.clickable { refresh(segmentPath, true) }, maxLines = 1)
+                                    }
+                                }
+                            }
                             IconButton(onClick = { addressEdit = true; addressText = currentPath.toString() }) { Icon(Icons.Default.Edit, null, tint = GlassMuted) }
                         }
                         IconButton(onClick = { gridMode = !gridMode }) { Icon(if (gridMode) Icons.Default.ViewList else Icons.Default.GridView, null, tint = GlassMuted) }
