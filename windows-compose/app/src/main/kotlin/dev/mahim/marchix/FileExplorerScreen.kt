@@ -343,7 +343,7 @@ fun WindowScope.FileExplorerScreen(
                                 items(filtered, key = { it.path.toString() }) { item ->
                                     Column(
                                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (item.path in selected) Color(0x443B8BD8) else Color(0x1AFFFFFF))
-                                            .border(1.dp, GlassBorder, RoundedCornerShape(10.dp)).clickable { choose(item, false, false) }.padding(12.dp)
+                                            .border(1.dp, GlassBorder, RoundedCornerShape(10.dp)).clickable { choose(item, ctrlHeld, shiftHeld) }.padding(12.dp)
                                     ) {
                                         Text(if (item.isDirectory) "📁" else "▤", fontSize = 26.sp, color = GlassAccent)
                                         Text(item.name, color = GlassText, maxLines = 2)
