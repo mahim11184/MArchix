@@ -67,6 +67,7 @@ class StorageCleanerScreen(private val context: Context, private val onBack: () 
     }
 
     private fun showAppAnalyzer() {
+        scanner.cancel()
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16, 12, 16, 10)
