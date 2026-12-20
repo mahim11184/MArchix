@@ -1348,7 +1348,7 @@ class MainActivity : ComponentActivity() {
                                     cancelled = { cancelled })
                                 runOnUiThread { renderItems(); toast("Archive extracted") }
                             } catch (failure: Exception) { runOnUiThread { toast("Extraction failed: " + (failure.message ?: "Wrong password or unsupported archive")) } }
-                            finally { chars.fill('\\u0000') }
+                            finally { chars.fill('\u0000') }
                         }.start()
                     }
                 }
