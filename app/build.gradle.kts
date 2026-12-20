@@ -47,5 +47,8 @@ dependencies {
  implementation("androidx.recyclerview:recyclerview:1.4.0")
  implementation("com.google.zxing:core:3.5.3")
  implementation("androidx.biometric:biometric:1.1.0")
+ implementation("androidx.dynamicanimation:dynamicanimation:1.0.0")
+ implementation("androidx.interpolator:interpolator:1.0.0")
+ implementation("androidx.transition:transition:1.5.1")
 
 }
