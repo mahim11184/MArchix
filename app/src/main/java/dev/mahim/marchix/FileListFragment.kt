@@ -320,32 +320,72 @@ class FileListFragment : Fragment() {
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            val row = LinearLayout(parent.context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(16, 13, 16, 13)
+            val context = parent.context
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(12, 8, 12, 8)
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(Color.WHITE)
-                    cornerRadius = 18f
-                    setStroke(1, Color.rgb(228, 238, 247))
+                    setColor(Color.rgb(17, 29, 44))
+                    cornerRadius = 16f
+                    setStroke(1, Color.rgb(42, 62, 83))
                 }
             }
-            val title = TextView(parent.context).apply { textSize = 15f; setTextColor(Color.rgb(34, 58, 82)) }
-            val detail = TextView(parent.context).apply { textSize = 11f; setTextColor(Color.rgb(112, 135, 158)) }
-            row.addView(title)
-            row.addView(detail)
-            return Holder(row, title, detail)
+            val iconColumn = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+            }
+            val icon = FileTypeIconView(context)
+            val extension = TextView(context).apply {
+                textSize = 8f
+                setTextColor(Color.rgb(155, 184, 211))
+                gravity = Gravity.CENTER
+                maxLines = 1
+            }
+            iconColumn.addView(icon, LinearLayout.LayoutParams(38, 38))
+            iconColumn.addView(extension)
+            row.addView(iconColumn, LinearLayout.LayoutParams(52, 52))
+            val details = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(8, 0, 4, 0)
+            }
+            val title = TextView(context).apply {
+                textSize = 14f
+                setTextColor(Color.rgb(236, 245, 255))
+                maxLines = 1
+            }
+            val detail = TextView(context).apply {
+                textSize = 10f
+                setTextColor(Color.rgb(151, 174, 198))
+                maxLines = 1
+            }
+            details.addView(title)
+            details.addView(detail)
+            row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+            return Holder(row, icon, extension, title, detail)
         }
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val item = items[position]
-            holder.title.text = (if (item.directory) "📁  " else "📄  ") + item.name
-            holder.detail.text = if (item.directory) "Folder" else "${item.size} bytes"
-            holder.itemView.alpha = if (isSelected(item.uri)) 0.62f else 1f
+            val ext = item.name.substringAfterLast('.', "").lowercase()
+            holder.icon.setFileType(ext, item.directory)
+            holder.extension.text = if (item.directory) "FOLDER" else ".\${ext.ifBlank { "FILE" }.uppercase()}"
+            holder.title.text = item.name
+            holder.detail.text = if (item.directory) "Folder" else "\${item.size} bytes"
+            holder.itemView.alpha = if (isSelected(item.uri)) 0.68f else 1f
             holder.itemView.setOnClickListener { onClick(item) }
             holder.itemView.setOnLongClickListener { onLongClick(item) }
         }
 
         override fun getItemCount(): Int = items.size
-        class Holder(view: View, val title: TextView, val detail: TextView) : RecyclerView.ViewHolder(view)
+
+        class Holder(
+            view: View,
+            val icon: FileTypeIconView,
+            val extension: TextView,
+            val title: TextView,
+            val detail: TextView
+        ) : RecyclerView.ViewHolder(view)
     }
 }
