@@ -13,14 +13,16 @@ import android.view.View
  */
 class FileTypeIconView(
     context: Context,
-    private val extension: String = "",
-    private val directory: Boolean = false,
+    extension: String = "",
+    directory: Boolean = false,
     private val kindOverride: String? = null
 ) : View(context) {
+    private var extension = extension
+    private var directory = directory
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val kind = (kindOverride ?: extension.lowercase()).removePrefix(".")
-    private val accent = when {
+    private var kind = (kindOverride ?: extension.lowercase()).removePrefix(".")
+    private val accent: Int get() = when {
         directory || kind == "folder" -> Color.rgb(255, 190, 78)
         kind in setOf("png", "jpg", "jpeg", "webp", "gif", "bmp", "image") -> Color.rgb(75, 177, 231)
         kind in setOf("mp4", "mkv", "webm", "avi", "mov", "video") -> Color.rgb(183, 130, 245)
@@ -31,6 +33,13 @@ class FileTypeIconView(
         kind in setOf("xml", "json", "kt", "java", "js", "css", "sh", "py", "code") -> Color.rgb(107, 153, 240)
         kind == "download" -> Color.rgb(80, 166, 240)
         else -> Color.rgb(139, 163, 190)
+    }
+
+    fun setFileType(value: String, isDirectory: Boolean) {
+        extension = value
+        directory = isDirectory
+        kind = (kindOverride ?: value.lowercase()).removePrefix(".")
+        invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
