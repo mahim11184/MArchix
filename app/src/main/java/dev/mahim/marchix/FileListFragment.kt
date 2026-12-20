@@ -103,7 +103,7 @@ class FileListFragment : Fragment() {
             state.paths.removeAt(state.paths.lastIndex)
             state.selectedPaths.clear()
             state.firstVisiblePosition = 0
-            (activity as? TabbedBrowserActivity)?.onTabSessionChanged(state)
+            (activity as? TabbedBrowserActivity)?.onPanelSessionChanged(state)
             loadDirectory()
             return true
         }
@@ -143,7 +143,7 @@ class FileListFragment : Fragment() {
             if (!isAdded || !::adapter.isInitialized) return@launch
             adapter.submit(nodes)
             if (savedPosition > 0) recycler.scrollToPosition(savedPosition)
-            (activity as? TabbedBrowserActivity)?.onTabSessionChanged(state)
+            (activity as? TabbedBrowserActivity)?.onPanelSessionChanged(state)
         }
     }
 
@@ -188,7 +188,7 @@ class FileListFragment : Fragment() {
             state.paths.add(node.uri)
             state.selectedPaths.clear()
             state.firstVisiblePosition = 0
-            (activity as? TabbedBrowserActivity)?.onTabSessionChanged(state)
+            (activity as? TabbedBrowserActivity)?.onPanelSessionChanged(state)
             loadDirectory()
         } else openFile(node)
     }
@@ -294,7 +294,7 @@ class FileListFragment : Fragment() {
     private fun saveScroll() {
         val state = session() ?: return
         state.firstVisiblePosition = (recycler.layoutManager as? LinearLayoutManager)?.findFirstVisibleItemPosition()?.coerceAtLeast(0) ?: 0
-        (activity as? TabbedBrowserActivity)?.onTabSessionChanged(state)
+        (activity as? TabbedBrowserActivity)?.onPanelSessionChanged(state)
     }
 
     private fun actionButton(label: String, action: () -> Unit) = TextView(requireContext()).apply {
