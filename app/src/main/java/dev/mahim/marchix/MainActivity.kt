@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
     private var viewerOpen = false
     private var listingRequestId = 0
     private var apkToolkitOpen = false
-    private var apkToolkitScreen: ApkToolkitScreen? = null
+    private var apkToolkitScreen: ApkToolkitScreen? = null\n    private var fabMorphController: FabMorphController? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -656,18 +656,57 @@ class MainActivity : ComponentActivity() {
         bottom.addView(button("Select all") { selectAll() }, LinearLayout.LayoutParams(0, -2, 1f))
         page.addView(bottom)
         frame.addView(page, FrameLayout.LayoutParams(-1, -1))
+        val scrim = View(this).apply {
+            setBackgroundColor(Color.argb(145, 3, 8, 16))
+            visibility = View.GONE
+        }
+        frame.addView(scrim, FrameLayout.LayoutParams(-1, -1))
+        val createCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(12))
+            background = getDrawable(R.drawable.bg_glass_card_elevated)
+            elevation = dp(14).toFloat()
+            transitionName = "marchix_fab_morph"
+            addView(text("Create", 17f, Color.WHITE, true).apply { setPadding(dp(4), dp(2), dp(4), dp(10)) })
+        }
+        fun createAction(label: String, action: () -> Unit) {
+            val entry = TextView(this).apply {
+                text = label
+                textSize = 14f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = getDrawable(R.drawable.bg_glass_pill)
+                installGlassPressScale()
+                setOnClickListener {
+                    fabMorphController?.collapse()
+                    action()
+                }
+            }
+            createCard.addView(entry, LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(6) })
+        }
+        createAction("New Folder") { createFolder() }
+        createAction("New File") { createTextFile() }
+        createAction("Create Archive") { createZipSelected() }
+        createAction("Wi-Fi Share") { startActivity(Intent(this, WirelessShareActivity::class.java)) }
+        frame.addView(createCard, FrameLayout.LayoutParams(dp(252), -2, Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, dp(22), dp(24))
+        })
         val fab = TextView(this).apply {
             text = "+"
             textSize = 30f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(0, 133, 170), Color.TRANSPARENT, 100)
-            elevation = dp(7).toFloat()
-            setOnClickListener { createMenu() }
+            background = getDrawable(R.drawable.bg_glass_pill)
+            elevation = dp(8).toFloat()
+            transitionName = "marchix_fab_morph"
+            installGlassPressScale()
         }
         frame.addView(fab, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.BOTTOM or Gravity.END).apply {
             setMargins(0, 0, dp(22), dp(24))
         })
+        fabMorphController = FabMorphController(this, fab, createCard, scrim, frame)
+        fab.setOnClickListener { fabMorphController?.expand() }
         setContentView(frame)
         renderItems()
     }
@@ -814,7 +853,7 @@ class MainActivity : ComponentActivity() {
     private fun showHome() { stack.clear(); render() }
     @Deprecated("Back navigation")
     override fun onBackPressed() {
-        if (apkToolkitOpen) { apkToolkitOpen = false; apkToolkitScreen = null; render(); return }
+        if (fabMorphController?.isExpanded == true) { fabMorphController?.collapse(); return }\n        if (apkToolkitOpen) { apkToolkitOpen = false; apkToolkitScreen = null; render(); return }
         if (viewerOpen) { viewerOpen = false; render(); return }
         if (selected.isNotEmpty()) { selected.clear(); renderItems() }
         else if (query.isNotEmpty()) { query = ""; search.setText(""); }
