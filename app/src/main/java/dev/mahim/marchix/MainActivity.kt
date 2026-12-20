@@ -76,6 +76,8 @@ class MainActivity : ComponentActivity() {
     private var apkToolkitOpen = false
     private var apkToolkitScreen: ApkToolkitScreen? = null
     private var mainFab: TextView? = null
+    private var createMenuOverlay: FrameLayout? = null
+    private var createMenuFab: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -762,7 +764,7 @@ class MainActivity : ComponentActivity() {
         })
         mainFab = fab
         fab.setOnClickListener {
-            if (clipboard.isNotEmpty()) paste() else createMenu()
+            if (clipboard.isNotEmpty()) paste() else showCreateMenu(frame, fab)
         }
         updateFabForClipboard()
         setContentView(frame)
@@ -922,6 +924,7 @@ class MainActivity : ComponentActivity() {
     private fun showHome() { resetPanels(null); render() }
     @Deprecated("Back navigation")
     override fun onBackPressed() {
+        if (createMenuOverlay != null) { closeCreateMenu(); return }
         if (apkToolkitOpen) { apkToolkitOpen = false; apkToolkitScreen = null; render(); return }
         if (viewerOpen) { viewerOpen = false; render(); return }
         if (selected.isNotEmpty()) { selected.clear(); renderItems() }
@@ -1108,9 +1111,92 @@ class MainActivity : ComponentActivity() {
             .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
 
-    private fun createMenu() {
-        GlassPrompt.options(this, "Create new", listOf("New Folder", "New Text File", "ZIP Archive from Selection")) { which ->
-            when (which) { 0 -> createFolder(); 1 -> createTextFile(); 2 -> createZipSelected() }
+    // The plus button expands into an in-place action card. This is deliberately
+    // not a Dialog, PopupWindow, or dimmed modal: the browser remains visible.
+    private fun showCreateMenu(frame: FrameLayout, fab: TextView) {
+        if (createMenuOverlay != null) {
+            closeCreateMenu()
+            return
+        }
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            isClickable = true
+            setOnClickListener { closeCreateMenu() }
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), Color.rgb(218, 224, 231))
+            }
+            elevation = dp(8).toFloat()
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { /* Keep taps inside the expanded card. */ }
+        }
+        card.addView(text("Create new", 13f, muted, true).apply {
+            setPadding(dp(10), dp(7), dp(10), dp(9))
+        })
+        fun actionRow(label: String, detail: String, action: () -> Unit) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                minimumHeight = dp(52)
+                isClickable = true
+                isFocusable = true
+                background = android.util.TypedValue().let {
+                    val out = android.util.TypedValue()
+                    theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
+                    getDrawable(out.resourceId)
+                }
+                setOnClickListener {
+                    closeCreateMenu()
+                    action()
+                }
+            }
+            item.addView(text(label, 14f, ink, true))
+            item.addView(text(detail, 11f, muted))
+            card.addView(item, LinearLayout.LayoutParams(-1, -2))
+        }
+        actionRow("New folder", "Create a folder here") { createFolder() }
+        actionRow("New text file", "Create an empty text file") { createTextFile() }
+        actionRow("Create ZIP archive", "Compress selected files and folders") { createZipSelected() }
+        actionRow("Wi-Fi share", "Share this location over your network") {
+            startActivity(Intent(this, WirelessShareActivity::class.java))
+        }
+        overlay.addView(card, FrameLayout.LayoutParams(dp(248), -2, Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, dp(18), dp(112))
+        })
+        frame.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        createMenuOverlay = overlay
+        createMenuFab = fab
+        fab.visibility = View.INVISIBLE
+        card.alpha = 0f
+        card.scaleX = 0.86f
+        card.scaleY = 0.86f
+        card.translationY = dp(18).toFloat()
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+            .setDuration(if (animationsEnabled) 180 else 0)
+            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+    }
+
+    private fun closeCreateMenu() {
+        val overlay = createMenuOverlay ?: return
+        val fab = createMenuFab
+        createMenuOverlay = null
+        createMenuFab = null
+        val parent = overlay.parent as? ViewGroup
+        if (animationsEnabled) {
+            overlay.animate().alpha(0f).setDuration(120).withEndAction {
+                parent?.removeView(overlay)
+                fab?.visibility = View.VISIBLE
+            }.start()
+        } else {
+            parent?.removeView(overlay)
+            fab?.visibility = View.VISIBLE
         }
     }
     private fun createFolder() = askName("New folder name") { name ->
