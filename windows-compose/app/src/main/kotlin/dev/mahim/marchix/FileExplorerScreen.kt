@@ -333,9 +333,10 @@ fun WindowScope.FileExplorerScreen(
                         IconButton(onClick = { previewOpen = !previewOpen }) { Icon(Icons.Default.ViewSidebar, null, tint = GlassMuted) }
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)) {
-                        Text("Name", color = GlassMuted, modifier = Modifier.weight(1f))
-                        Text("Type", color = GlassMuted, modifier = Modifier.width(100.dp))
-                        Text("Size", color = GlassMuted, modifier = Modifier.width(90.dp))
+                        Text("Name", color = GlassMuted, modifier = Modifier.weight(1f).clickable { sortBy = "Name" })
+                        Text("Type", color = GlassMuted, modifier = Modifier.width(90.dp).clickable { sortBy = "Type" })
+                        Text("Date", color = GlassMuted, modifier = Modifier.width(135.dp).clickable { sortBy = "Date" })
+                        Text("Size", color = GlassMuted, modifier = Modifier.width(90.dp).clickable { sortBy = "Size" })
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         if (gridMode) {
