@@ -14,6 +14,9 @@ android {
    proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),"proguard-rules.pro")
   }
   release {
+   // Ship an R8-optimized APK, but sign it with the CI debug key so it can be installed
+   // directly without requiring a private release keystore from the user.
+   signingConfig = signingConfigs.getByName("debug")
    isMinifyEnabled=true
    isShrinkResources=true
    proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),"proguard-rules.pro")
