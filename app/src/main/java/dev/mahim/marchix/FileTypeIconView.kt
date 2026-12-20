@@ -5,11 +5,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import android.view.View
 
 /**
- * Crisp, scalable file-type artwork. No emoji glyphs or external icon packs.
+ * Small, consistent file glyphs for the browser and home screen.
+ * Folder icons use the familiar warm folder colour; other files stay neutral.
  */
 class FileTypeIconView(
     context: Context,
@@ -19,21 +19,24 @@ class FileTypeIconView(
 ) : View(context) {
     private var extension = extension
     private var directory = directory
-    private val density = resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var kind = (kindOverride ?: extension.lowercase()).removePrefix(".")
-    private val accent: Int get() = when {
-        directory || kind == "folder" -> Color.rgb(255, 190, 78)
-        kind in setOf("png", "jpg", "jpeg", "webp", "gif", "bmp", "image") -> Color.rgb(75, 177, 231)
-        kind in setOf("mp4", "mkv", "webm", "avi", "mov", "video") -> Color.rgb(183, 130, 245)
-        kind in setOf("mp3", "wav", "ogg", "m4a", "flac", "audio") -> Color.rgb(55, 197, 169)
-        kind in setOf("zip", "rar", "7z", "tar", "gz", "archive") -> Color.rgb(235, 166, 76)
-        kind == "apk" || kind == "apps" -> Color.rgb(83, 194, 132)
-        kind == "pdf" -> Color.rgb(241, 105, 111)
-        kind in setOf("xml", "json", "kt", "java", "js", "css", "sh", "py", "code") -> Color.rgb(107, 153, 240)
-        kind == "download" -> Color.rgb(80, 166, 240)
-        else -> Color.rgb(139, 163, 190)
-    }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private val folderColor = Color.rgb(239, 165, 48)
+    private val folderLight = Color.rgb(255, 196, 91)
+    private val paper = Color.rgb(250, 251, 252)
+    private val outline = Color.rgb(139, 149, 160)
+    private val accent: Int
+        get() = when (kind) {
+            "image", "png", "jpg", "jpeg", "webp", "gif", "bmp" -> Color.rgb(48, 145, 194)
+            "video", "mp4", "mkv", "webm", "avi", "mov" -> Color.rgb(111, 111, 190)
+            "audio", "mp3", "wav", "ogg", "m4a", "flac" -> Color.rgb(43, 151, 126)
+            "zip", "rar", "7z", "tar", "gz", "archive" -> Color.rgb(190, 132, 47)
+            "apk", "apps" -> Color.rgb(54, 145, 93)
+            "pdf" -> Color.rgb(196, 76, 76)
+            "download" -> Color.rgb(44, 126, 198)
+            else -> Color.rgb(104, 119, 135)
+        }
 
     fun setFileType(value: String, isDirectory: Boolean) {
         extension = value
@@ -46,99 +49,109 @@ class FileTypeIconView(
         super.onDraw(canvas)
         val side = minOf(width, height).toFloat()
         if (side <= 0f) return
-        val cx = width / 2f
-        val cy = height / 2f
-        val size = side * 0.88f
+        val scale = side / 48f
         canvas.save()
-        canvas.translate(cx, cy)
-        val scale = size / 48f
+        canvas.translate((width - side) / 2f, (height - side) / 2f)
         canvas.scale(scale, scale)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2.4f
+
+        paint.style = Paint.Style.FILL
+        paint.strokeWidth = 1.8f
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
-        paint.color = accent
-        if (kind == "storage") {
-            paint.style = Paint.Style.FILL
-            paint.color = accent
-            canvas.drawRoundRect(-19f, -13f, 19f, 15f, 5f, 5f, paint)
-            paint.color = Color.rgb(226, 239, 251)
-            canvas.drawRoundRect(-15f, -8f, 15f, 11f, 3f, 3f, paint)
-            paint.color = accent
-            canvas.drawCircle(-9f, 6f, 2f, paint)
-            canvas.drawCircle(9f, 6f, 2f, paint)
-        } else if (directory || kind == "folder") {
-            val folder = Path().apply {
-                moveTo(-19f, -9f); lineTo(-5f, -9f); lineTo(0f, -4f)
-                lineTo(19f, -4f); quadTo(21f, -4f, 21f, -1f)
-                lineTo(18f, 15f); quadTo(18f, 18f, 15f, 18f)
-                lineTo(-16f, 18f); quadTo(-20f, 18f, -20f, 14f)
-                lineTo(-20f, -6f); quadTo(-20f, -9f, -19f, -9f); close()
+
+        if (directory || kind == "folder") {
+            val back = Path().apply {
+                moveTo(4f, 12f); lineTo(18f, 12f); lineTo(22f, 16f)
+                lineTo(43f, 16f); lineTo(43f, 37f); quadTo(43f, 40f, 40f, 40f)
+                lineTo(7f, 40f); quadTo(4f, 40f, 4f, 37f); close()
             }
-            paint.style = Paint.Style.FILL
-            canvas.drawPath(folder, paint)
-            paint.color = Color.argb(100, 255, 255, 255)
-            canvas.drawLine(-14f, 1f, 14f, 1f, paint)
-        } else {
-            val doc = Path().apply {
-                moveTo(-13f, -20f); lineTo(5f, -20f); lineTo(15f, -10f)
-                lineTo(15f, 19f); quadTo(15f, 21f, 12f, 21f)
-                lineTo(-12f, 21f); quadTo(-15f, 21f, -15f, 18f)
-                lineTo(-15f, -17f); quadTo(-15f, -20f, -13f, -20f); close()
+            paint.color = folderColor
+            canvas.drawPath(back, paint)
+            val front = Path().apply {
+                moveTo(4f, 19f); lineTo(43f, 19f); lineTo(40f, 37f)
+                quadTo(40f, 40f, 37f, 40f); lineTo(8f, 40f)
+                quadTo(5f, 40f, 5f, 37f); close()
             }
-            paint.style = Paint.Style.FILL
-            paint.color = Color.rgb(226, 239, 251)
-            canvas.drawPath(doc, paint)
+            paint.color = folderLight
+            canvas.drawPath(front, paint)
+        } else if (kind == "storage" || kind == "drive") {
+            paint.color = Color.rgb(110, 124, 138)
+            canvas.drawRoundRect(5f, 10f, 43f, 38f, 4f, 4f, paint)
+            paint.color = Color.rgb(241, 244, 247)
+            canvas.drawRoundRect(9f, 15f, 39f, 32f, 2f, 2f, paint)
+            paint.color = Color.rgb(110, 124, 138)
+            canvas.drawCircle(14f, 26f, 2f, paint)
+            canvas.drawCircle(21f, 26f, 2f, paint)
+            canvas.drawCircle(28f, 26f, 2f, paint)
+        } else if (kind == "download") {
+            paint.color = accent
             paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 3f
+            canvas.drawLine(24f, 6f, 24f, 29f, paint)
+            canvas.drawLine(15f, 21f, 24f, 30f, paint)
+            canvas.drawLine(24f, 30f, 33f, 21f, paint)
+            canvas.drawLine(9f, 37f, 39f, 37f, paint)
+        } else {
+            val document = Path().apply {
+                moveTo(11f, 5f); lineTo(29f, 5f); lineTo(38f, 14f)
+                lineTo(38f, 41f); quadTo(38f, 43f, 35f, 43f)
+                lineTo(11f, 43f); quadTo(9f, 43f, 9f, 41f)
+                lineTo(9f, 8f); quadTo(9f, 5f, 11f, 5f); close()
+            }
+            paint.color = paper
+            canvas.drawPath(document, paint)
+            paint.color = outline
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.7f
+            canvas.drawPath(document, paint)
+            canvas.drawLine(29f, 6f, 29f, 14f, paint)
+            canvas.drawLine(29f, 14f, 37f, 14f, paint)
+
             paint.color = accent
-            canvas.drawPath(doc, paint)
-            canvas.drawLine(5f, -19f, 5f, -10f, paint)
-            canvas.drawLine(5f, -10f, 14f, -10f, paint)
-            paint.strokeWidth = 1.8f
-            canvas.drawLine(-8f, 1f, 8f, 1f, paint)
-            canvas.drawLine(-8f, 7f, 8f, 7f, paint)
-            canvas.drawLine(-8f, 13f, 4f, 13f, paint)
-            if (kind in setOf("image", "png", "jpg", "jpeg", "webp", "gif", "bmp")) {
-                paint.style = Paint.Style.FILL
-                canvas.drawCircle(-6f, -6f, 2.5f, paint)
-                paint.style = Paint.Style.STROKE
-                canvas.drawLine(-9f, 0f, -3f, -5f, paint)
-                canvas.drawLine(-3f, -5f, 2f, 0f, paint)
-            } else if (kind in setOf("video", "mp4", "mkv", "webm", "avi", "mov")) {
-                paint.style = Paint.Style.FILL
-                paint.color = accent
-                val play = Path().apply { moveTo(-3f, -5f); lineTo(7f, 0f); lineTo(-3f, 5f); close() }
-                canvas.drawPath(play, paint)
-            } else if (kind in setOf("audio", "mp3", "wav", "ogg", "m4a", "flac")) {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 2.5f
-                canvas.drawLine(0f, -5f, 0f, 9f, paint)
-                canvas.drawLine(0f, -5f, 8f, -8f, paint)
-                canvas.drawLine(8f, -8f, 8f, 5f, paint)
-            } else if (kind == "pdf") {
-                paint.style = Paint.Style.FILL
-                paint.color = accent
-                paint.textSize = 8f
-                paint.typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
-                canvas.drawText("PDF", -8f, 15f, paint)
-            } else if (kind == "download") {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 2.4f
-                canvas.drawLine(0f, -6f, 0f, 9f, paint)
-                canvas.drawLine(-6f, 3f, 0f, 9f, paint)
-                canvas.drawLine(0f, 9f, 6f, 3f, paint)
-            } else if (kind == "apk" || kind == "apps") {
-                paint.style = Paint.Style.FILL
-                paint.color = accent
-                canvas.drawCircle(0f, 5f, 4f, paint)
-                canvas.drawLine(-6f, -2f, -10f, -7f, paint)
-                canvas.drawLine(6f, -2f, 10f, -7f, paint)
-            } else if (kind in setOf("zip", "rar", "7z", "tar", "gz", "archive")) {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 2f
-                canvas.drawLine(0f, -7f, 0f, 13f, paint)
-                canvas.drawLine(-3f, -3f, 3f, -3f, paint)
-                canvas.drawLine(-3f, 3f, 3f, 3f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2.2f
+            when (kind) {
+                "image", "png", "jpg", "jpeg", "webp", "gif", "bmp" -> {
+                    canvas.drawCircle(18f, 21f, 3f, paint)
+                    canvas.drawLine(14f, 34f, 21f, 27f, paint)
+                    canvas.drawLine(21f, 27f, 27f, 33f, paint)
+                    canvas.drawLine(27f, 33f, 33f, 26f, paint)
+                }
+                "video", "mp4", "mkv", "webm", "avi", "mov" -> {
+                    paint.style = Paint.Style.FILL
+                    val play = Path().apply { moveTo(19f, 20f); lineTo(31f, 26f); lineTo(19f, 33f); close() }
+                    canvas.drawPath(play, paint)
+                }
+                "audio", "mp3", "wav", "ogg", "m4a", "flac" -> {
+                    canvas.drawLine(25f, 18f, 25f, 34f, paint)
+                    canvas.drawLine(25f, 18f, 33f, 15f, paint)
+                    canvas.drawLine(33f, 15f, 33f, 30f, paint)
+                    paint.style = Paint.Style.FILL
+                    canvas.drawCircle(21f, 35f, 4f, paint)
+                    canvas.drawCircle(29f, 31f, 4f, paint)
+                }
+                "pdf" -> {
+                    paint.textSize = 8f
+                    paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                    paint.style = Paint.Style.FILL
+                    canvas.drawText("PDF", 15f, 34f, paint)
+                }
+                "apk", "apps" -> {
+                    paint.style = Paint.Style.STROKE
+                    canvas.drawLine(18f, 22f, 14f, 17f, paint)
+                    canvas.drawLine(30f, 22f, 34f, 17f, paint)
+                    canvas.drawRoundRect(16f, 21f, 32f, 34f, 4f, 4f, paint)
+                }
+                "zip", "rar", "7z", "tar", "gz", "archive" -> {
+                    canvas.drawLine(24f, 18f, 24f, 35f, paint)
+                    canvas.drawLine(21f, 22f, 27f, 22f, paint)
+                    canvas.drawLine(21f, 28f, 27f, 28f, paint)
+                }
+                else -> {
+                    canvas.drawLine(16f, 23f, 31f, 23f, paint)
+                    canvas.drawLine(16f, 29f, 31f, 29f, paint)
+                    canvas.drawLine(16f, 35f, 27f, 35f, paint)
+                }
             }
         }
         canvas.restore()
