@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,14 +73,17 @@ fun GlassFileRow(
             .pointerInput(entry.path) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    if (down.buttons.isSecondaryPressed) {
+                    val press = awaitPointerEvent()
+                    if (press.buttons.isSecondaryPressed) {
                         onContext(down.position)
                         waitForUpOrCancellation()
                     } else {
+                        val ctrl = press.keyboardModifiers.isCtrlPressed
+                        val shift = press.keyboardModifiers.isShiftPressed
                         val up = waitForUpOrCancellation()
                         if (up != null) {
                             val now = System.currentTimeMillis()
-                            onClick(down.keyboardModifiers.isCtrlPressed, down.keyboardModifiers.isShiftPressed)
+                            onClick(ctrl, shift)
                             if (now - lastTap < 330) onDoubleClick()
                             lastTap = now
                         }
