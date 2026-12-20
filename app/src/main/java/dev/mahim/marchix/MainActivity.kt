@@ -797,7 +797,7 @@ class MainActivity : ComponentActivity() {
                              val point = IntArray(2)
                              rowView.getLocationOnScreen(point)
                              val actions = fileContextEntries(file)
-                             SpringGlassMenu(this@MainActivity, actions).show(point[0] + rowView.width / 2, point[1] + rowView.height / 2)
+                             val anchorX = if (pressRawX > 0f) pressRawX.toInt() else point[0] + rowView.width / 2\n                             val anchorY = if (pressRawY > 0f) pressRawY.toInt() else point[1] + rowView.height / 2\n                             SpringGlassMenu(this@MainActivity, actions).show(anchorX, anchorY)
                              true
                          }
                          installGlassPressScale()
