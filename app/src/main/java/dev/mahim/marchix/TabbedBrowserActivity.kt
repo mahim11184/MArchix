@@ -114,7 +114,8 @@ class TabbedBrowserActivity : FragmentActivity() {
         }
         val toolbar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(8, 8, 8, 4)\n            background = getDrawable(R.drawable.bg_glass_panel)
+            setPadding(8, 8, 8, 4)
+            background = getDrawable(R.drawable.bg_glass_panel)
         }
         toolbar.addView(TextView(this).apply {
             text = "MArchix • Tabs"
