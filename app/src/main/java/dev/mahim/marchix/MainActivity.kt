@@ -386,7 +386,7 @@ class MainActivity : ComponentActivity() {
         }
         val icon = FrameLayout(this).apply {
             background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(211,239,255),Color.rgb(235,248,255))).apply { cornerRadius=dp(16).toFloat(); setStroke(dp(1),Color.WHITE) }
-            addView(ImageView(this@MainActivity).apply { setImageResource(if(removable) R.drawable.ic_removable_drive else R.drawable.ic_storage); scaleType=ImageView.ScaleType.FIT_CENTER },FrameLayout.LayoutParams(dp(34),dp(34),Gravity.CENTER))
+            addView(FileTypeIconView(this@MainActivity, kindOverride = "storage"), FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
         }
         card.addView(icon,LinearLayout.LayoutParams(dp(58),dp(58)).apply { setMargins(0,0,dp(14),0) })
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
