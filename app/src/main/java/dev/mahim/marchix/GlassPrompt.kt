@@ -12,7 +12,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** Small in-window glass prompts; no AlertDialog, PopupWindow or platform menu. */
-object GlassPrompt {\n    private var activeOverlay: View? = null
+object GlassPrompt {
+    private var activeOverlay: View? = null
     private fun dp(activity: Activity, value: Int) =
         (value * activity.resources.displayMetrics.density).toInt()
 
@@ -65,7 +66,8 @@ object GlassPrompt {\n    private var activeOverlay: View? = null
             minOf(dp(activity, 340), (activity.resources.displayMetrics.widthPixels * .88f).toInt()),
             -2, Gravity.CENTER
         ))
-        decor.addView(scrim, ViewGroup.LayoutParams(-1, -1))\n        activeOverlay = scrim
+        decor.addView(scrim, ViewGroup.LayoutParams(-1, -1))
+        activeOverlay = scrim
         card.scaleX = .94f
         card.scaleY = .94f
         card.alpha = 0f
