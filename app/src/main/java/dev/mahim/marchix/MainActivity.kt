@@ -319,7 +319,7 @@ class MainActivity : ComponentActivity() {
     private fun storageTile(label: String, volume: File, removable: Boolean, action: () -> Unit): View {
         val card = LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(16),dp(15),dp(16),dp(15))
-            background=getDrawable(R.drawable.bg_glass_card_elevated); elevation=dp(3).toFloat(); isClickable=true; isFocusable=true; installGlassPressScale { x, y -> pressRawX = x; pressRawY = y }; setOnClickListener { action() }
+            background=getDrawable(R.drawable.bg_glass_card_elevated); elevation=dp(3).toFloat(); isClickable=true; isFocusable=true; installGlassPressScale(); setOnClickListener { action() }
         }
         val icon = FrameLayout(this).apply {
             background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(211,239,255),Color.rgb(235,248,255))).apply { cornerRadius=dp(16).toFloat(); setStroke(dp(1),Color.WHITE) }
