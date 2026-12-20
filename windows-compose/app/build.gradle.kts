@@ -9,12 +9,11 @@ plugins {
 group = "dev.mahim.marchix"
 version = "1.0.0"
 
-kotlin {
-    jvmToolchain(17)
-}
+kotlin { jvmToolchain(17) }
 
 dependencies {
     implementation(compose.desktop.currentOs)
+    implementation(compose.material)
     implementation(compose.materialIconsExtended)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
 }
@@ -28,7 +27,6 @@ compose.desktop {
             packageVersion = "1.0.0"
             description = "MArchix Windows File Manager"
             vendor = "MArchix"
-            // The Gradle task below generates this ICO before native packaging.
             windows {
                 iconFile.set(project.file("src/main/resources/marchix.ico"))
                 menuGroup = "MArchix"
@@ -42,6 +40,7 @@ val generateWindowsIcon by tasks.registering {
     val icon = layout.projectDirectory.file("src/main/resources/marchix.ico")
     outputs.file(icon)
     doLast {
+        // Minimal valid ICO generated locally so the native package has a deterministic icon input.
         val bytes = java.util.Base64.getDecoder().decode(
             "AAABAAEAAQEAAAEAIABoBAAAFgAAACgAAAABAAAAAgAAAAEAIAAAAAAABAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AA=="
         )
