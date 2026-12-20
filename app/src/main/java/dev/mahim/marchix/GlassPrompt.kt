@@ -12,7 +12,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** Small in-window glass prompts; no AlertDialog, PopupWindow or platform menu. */
-object GlassPrompt {
+object GlassPrompt {\n    private var activeOverlay: View? = null
     private fun dp(activity: Activity, value: Int) =
         (value * activity.resources.displayMetrics.density).toInt()
 
@@ -49,7 +49,7 @@ object GlassPrompt {
                     setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
                     background = activity.getDrawable(R.drawable.bg_glass_pill)
                     setOnClickListener {
-                        remove()
+                        closeActive()
                         action()
                     }
                 }
@@ -59,18 +59,13 @@ object GlassPrompt {
             }
             addView(buttons)
         }
-        fun close() {
-            card.animate().alpha(0f).scaleX(.94f).scaleY(.94f).setDuration(120L)
-                .withEndAction { (scrim.parent as? ViewGroup)?.removeView(scrim) }.start()
-            scrim.animate().alpha(0f).setDuration(120L).start()
-        }
-        scrim.setOnClickListener { close() }
+        scrim.setOnClickListener { closeActive() }
         card.setOnClickListener { /* consume card background taps */ }
         scrim.addView(card, FrameLayout.LayoutParams(
             minOf(dp(activity, 340), (activity.resources.displayMetrics.widthPixels * .88f).toInt()),
             -2, Gravity.CENTER
         ))
-        decor.addView(scrim, ViewGroup.LayoutParams(-1, -1))
+        decor.addView(scrim, ViewGroup.LayoutParams(-1, -1))\n        activeOverlay = scrim
         card.scaleX = .94f
         card.scaleY = .94f
         card.alpha = 0f
@@ -79,8 +74,12 @@ object GlassPrompt {
         scrim.animate().alpha(1f).setDuration(160L).start()
     }
 
-    private fun remove() {
-        // Kept as a private no-op marker for the inline action closure below.
+    private fun closeActive() {
+        val overlay = activeOverlay ?: return
+        activeOverlay = null
+        overlay.animate().alpha(0f).setDuration(120L).withEndAction {
+            (overlay.parent as? ViewGroup)?.removeView(overlay)
+        }.start()
     }
 
     fun message(activity: Activity, title: String, message: String) {
@@ -105,7 +104,7 @@ object GlassPrompt {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(activity, 12), dp(activity, 12), dp(activity, 12), dp(activity, 12))
                 background = activity.getDrawable(R.drawable.bg_glass_pill)
-                setOnClickListener { onSelect(index) }
+                setOnClickListener { closeActive(); onSelect(index) }
             }
             body.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
                 bottomMargin = dp(activity, 5)
