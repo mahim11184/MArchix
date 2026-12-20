@@ -111,8 +111,7 @@ class MainActivity : ComponentActivity() {
                     return@registerForActivityResult
                 }
                 root = folder
-                stack.clear()
-                stack.add(folder)
+                resetPanels(folder)
                 selected.clear()
                 query = ""
                 toast("Android/$folderName opened")
@@ -132,7 +131,7 @@ class MainActivity : ComponentActivity() {
             val uri = Uri.parse(saved)
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             root = DocumentFile.fromTreeUri(this, uri)
-            stack.clear()
+            resetPanels(null)
         } catch (_: Exception) { root = null }
         if (root == null && hasAllFilesAccess()) useAllFilesRoot()
         render()
@@ -148,7 +147,7 @@ class MainActivity : ComponentActivity() {
     private fun useAllFilesRoot() {
         val storage = Environment.getExternalStorageDirectory()
         root = DocumentFile.fromFile(storage)
-        stack.clear()
+        resetPanels(null)
         prefs.edit().remove("root_uri").apply()
     }
 
@@ -174,8 +173,7 @@ class MainActivity : ComponentActivity() {
             val document = DocumentFile.fromFile(target)
             if (document.isDirectory) {
                 root = document
-                stack.clear()
-                stack.add(document)
+                resetPanels(document)
                 selected.clear()
                 query = ""
                 render()
@@ -183,8 +181,7 @@ class MainActivity : ComponentActivity() {
                 val parent = target.parentFile
                 if (parent != null && parent.isDirectory) {
                     root = DocumentFile.fromFile(parent)
-                    stack.clear()
-                    stack.add(root!!)
+                    resetPanels(root!!)
                     render()
                     openFile(document)
                 } else toast("Cannot open this file location")
@@ -206,7 +203,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
         }
-        stack.add(file)
+        activeStack().add(file)
         query = ""
         render()
     }
@@ -306,8 +303,7 @@ class MainActivity : ComponentActivity() {
         val drives = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         drives.addView(storageTile("Internal storage", Environment.getExternalStorageDirectory(), false) {
             if (hasAllFilesAccess()) useAllFilesRoot() else if (root == null) requestAllFilesAccess()
-            stack.clear()
-            root?.let { stack.add(it) }
+            resetPanels(root)
             render()
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         removableStorageRoots().forEachIndexed { index, drive ->
@@ -395,7 +391,7 @@ class MainActivity : ComponentActivity() {
     private fun openStorageVolume(volume: File) {
         if (!hasAllFilesAccess()) { requestAllFilesAccess(); return }
         root = DocumentFile.fromFile(volume)
-        stack.clear(); stack.add(root!!); query=""; render()
+        resetPanels(root!!); query=""; render()
     }
 
     private fun storageTile(label: String, volume: File, removable: Boolean, action: () -> Unit): View {
@@ -523,9 +519,8 @@ class MainActivity : ComponentActivity() {
         if (root == null) { requestAllFilesAccess(); return }
         val folder = currentRootFolder(name)
         if (folder == null) { toast("$name folder not found"); return }
-        stack.clear()
-        root?.let { stack.add(it) }
-        stack.add(folder)
+        resetPanels(root)
+        activeStack().add(folder)
         query = ""
         render()
     }
@@ -547,8 +542,7 @@ class MainActivity : ComponentActivity() {
                     val folder = DocumentFile.fromTreeUri(this, savedUri)
                     if (folder != null && folder.exists()) {
                         root = folder
-                        stack.clear()
-                        stack.add(folder)
+                        resetPanels(folder)
                         query = ""
                         render()
                         return
@@ -946,7 +940,7 @@ class MainActivity : ComponentActivity() {
             val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             contentResolver.takePersistableUriPermission(uri, flags)
             root = DocumentFile.fromTreeUri(this, uri)
-            stack.clear()
+            resetPanels(null)
             prefs.edit().putString("root_uri", uri.toString()).apply()
             selected.clear(); query = ""; render()
         }
@@ -1354,7 +1348,7 @@ class MainActivity : ComponentActivity() {
                     zip.closeEntry(); entry = zip.nextEntry
                 }
             }
-            stack.add(DocumentFile.fromFile(archiveRoot)); query = ""; render(); toast("Opened archive as a folder")
+            activeStack().add(DocumentFile.fromFile(archiveRoot)); query = ""; render(); toast("Opened archive as a folder")
         } catch (e: Exception) { toast("Cannot open ZIP: ${e.message}") }
     }
     private fun openWithExternalApp(file: DocumentFile) {
