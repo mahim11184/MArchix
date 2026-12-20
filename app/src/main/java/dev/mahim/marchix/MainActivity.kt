@@ -727,7 +727,7 @@ class MainActivity : ComponentActivity() {
             if (search.visibility == View.VISIBLE) search.requestFocus()
         }.apply { textSize = 25f; setTextColor(ink) })
         toolbar.addView(iconButton(if (gridMode) "list" else "grid") { gridMode = !gridMode; renderItems() })
-        toolbar.addView(iconButton("more") { mainMenu() })
+        toolbar.addView(iconButton("more") { browserMenu() })
         page.addView(toolbar)
         search = EditText(this).apply {
             hint = "Search files and folders"
@@ -967,6 +967,49 @@ class MainActivity : ComponentActivity() {
     }
     private fun refresh() { renderItems(); Toast.makeText(this, "Refreshed", Toast.LENGTH_SHORT).show() }
 
+    // File-browser overflow: keep power tools beside the files, not in the home drawer.
+    private fun browserMenu() {
+        val options = listOf(
+            "Search",
+            "Select all",
+            "Sort",
+            if (showHidden) "Hide hidden files" else "Show hidden files",
+            if (gridMode) "List view" else "Grid view",
+            "Editors & File Tools",
+            "Wireless & USB OTG",
+            "Media, Bookmarks & Vault",
+            "APK Toolkit",
+            "Settings"
+        )
+        GlassPrompt.options(this, "File options", options) { which ->
+            when (which) {
+                0 -> {
+                    search.visibility = View.VISIBLE
+                    search.requestFocus()
+                    (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+                        .showSoftInput(search, InputMethodManager.SHOW_IMPLICIT)
+                }
+                1 -> selectAll()
+                2 -> sortMenu()
+                3 -> { showHidden = !showHidden; renderItems() }
+                4 -> { gridMode = !gridMode; renderItems() }
+                5 -> startActivity(Intent(this, ToolsActivity::class.java))
+                6 -> startActivity(Intent(this, WirelessShareActivity::class.java))
+                7 -> startActivity(Intent(this, Module4Activity::class.java))
+                8 -> {
+                    apkToolkitOpen = true
+                    apkToolkitScreen = ApkToolkitScreen(this) {
+                        apkToolkitOpen = false
+                        apkToolkitScreen = null
+                        render()
+                    }
+                    setContentView(apkToolkitScreen!!.createView())
+                }
+                9 -> settings()
+            }
+        }
+    }
+
     private fun mainMenu() {
         val decor = window.decorView as ViewGroup
         val overlay = FrameLayout(this).apply {
@@ -1013,20 +1056,6 @@ class MainActivity : ComponentActivity() {
         addMenu("eye","Show hidden files") { showHidden=!showHidden; renderItems() }
         addMenu("grid","Switch view") { gridMode=!gridMode; renderItems() }
         addMenu("folder","Create new") { createMenu() }
-        addMenu("edit","Editors & File Tools") {
-            startActivity(Intent(this, ToolsActivity::class.java))
-        }
-        addMenu("wifi","Wireless & USB OTG") {
-            startActivity(Intent(this, WirelessShareActivity::class.java))
-        }
-        addMenu("image","Media, Bookmarks & Vault") {
-            startActivity(Intent(this, Module4Activity::class.java))
-        }
-        addMenu("archive","APK Toolkit") {
-            apkToolkitOpen = true
-            apkToolkitScreen = ApkToolkitScreen(this) { apkToolkitOpen = false; apkToolkitScreen = null; render() }
-            setContentView(apkToolkitScreen!!.createView())
-        }
         addMenu("settings","Settings") { settings() }
         addMenu("info","About MArchix") {
             GlassPrompt.message(this, "MArchix", "Native Android file manager • Powerful inside. Clean outside.")
