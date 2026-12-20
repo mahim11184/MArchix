@@ -946,10 +946,6 @@ class MainActivity : ComponentActivity() {
             "Sort",
             if (showHidden) "Hide hidden files" else "Show hidden files",
             if (gridMode) "List view" else "Grid view",
-            "Editors & File Tools",
-            "Wireless & USB OTG",
-            "Media, Bookmarks & Vault",
-            "APK Toolkit",
             "Settings"
         )
         GlassPrompt.options(this, "File options", options) { which ->
@@ -964,19 +960,7 @@ class MainActivity : ComponentActivity() {
                 2 -> sortMenu()
                 3 -> { showHidden = !showHidden; renderItems() }
                 4 -> { gridMode = !gridMode; renderItems() }
-                5 -> startActivity(Intent(this, ToolsActivity::class.java))
-                6 -> startActivity(Intent(this, WirelessShareActivity::class.java))
-                7 -> startActivity(Intent(this, Module4Activity::class.java))
-                8 -> {
-                    apkToolkitOpen = true
-                    apkToolkitScreen = ApkToolkitScreen(this) {
-                        apkToolkitOpen = false
-                        apkToolkitScreen = null
-                        render()
-                    }
-                    setContentView(apkToolkitScreen!!.createView())
-                }
-                9 -> settings()
+                5 -> settings()
             }
         }
     }
@@ -1211,10 +1195,46 @@ class MainActivity : ComponentActivity() {
         GlassPrompt.input(this, title, actionLabel = "Create", onSubmit = done)
     }
 
+    private fun openWithMenu(file: DocumentFile) {
+        val actions = listOf(
+            SpringGlassMenu.Entry("Editors & File Tools") {
+                startActivity(Intent(this, ToolsActivity::class.java))
+            },
+            SpringGlassMenu.Entry("Wireless & USB OTG") {
+                startActivity(Intent(this, WirelessShareActivity::class.java))
+            },
+            SpringGlassMenu.Entry("Media, Bookmarks & Vault") {
+                startActivity(Intent(this, Module4Activity::class.java))
+            },
+            SpringGlassMenu.Entry("APK Toolkit") {
+                apkToolkitOpen = true
+                apkToolkitScreen = ApkToolkitScreen(this) {
+                    apkToolkitOpen = false
+                    apkToolkitScreen = null
+                    render()
+                }
+                setContentView(apkToolkitScreen!!.createView())
+            },
+            SpringGlassMenu.Entry("Installed apps") {
+                if (file.isDirectory) {
+                    toast("Choose a file to open with an installed app")
+                } else {
+                    openWithExternalApp(file)
+                }
+            }
+        )
+        val point = IntArray(2)
+        window.decorView.getLocationOnScreen(point)
+        SpringGlassMenu(this, actions).show(
+            point[0] + window.decorView.width / 2,
+            point[1] + window.decorView.height / 2
+        )
+    }
+
     private fun fileContextEntries(file: DocumentFile): List<SpringGlassMenu.Entry> {
         val actions = mutableListOf<SpringGlassMenu.Entry>()
         actions += SpringGlassMenu.Entry("Open") { if (file.isDirectory) openDirectory(file) else openFile(file) }
-        if (!file.isDirectory) actions += SpringGlassMenu.Entry("Open with") { openWithExternalApp(file) }
+        actions += SpringGlassMenu.Entry("Open with") { openWithMenu(file) }
         val path = file.uri.takeIf { it.scheme == "file" }?.path.orEmpty()
         val readOnly = listOf("/system", "/system_ext", "/vendor", "/product", "/etc", "/proc", "/data/app", "/data")
             .any { path == it || path.startsWith("$it/") }
