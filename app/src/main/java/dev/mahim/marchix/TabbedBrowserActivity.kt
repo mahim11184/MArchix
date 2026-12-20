@@ -162,7 +162,8 @@ class TabbedBrowserActivity : FragmentActivity() {
         gravity = Gravity.CENTER
         setTextColor(Color.rgb(133, 204, 255))
         setPadding(10, 12, 10, 12)
-        installGlassPressScale()\n        setOnClickListener { action() }
+        installGlassPressScale()
+        setOnClickListener { action() }
     }
 
     private fun addTab() {
