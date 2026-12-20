@@ -190,7 +190,7 @@ class SpringGlassMenu(
 }
 
 /** Attach to clickable rows/buttons; returning false preserves normal click handling. */
-fun View.installGlassPressScale() {
+fun View.installGlassPressScale(onTouchDown: ((Float, Float) -> Unit)? = null) {
     setOnTouchListener { view, event ->
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
