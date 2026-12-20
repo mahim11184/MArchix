@@ -396,36 +396,38 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun storageTile(label: String, volume: File, removable: Boolean, action: () -> Unit): View {
-        val card = LinearLayout(this).apply {
-            orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(16),dp(15),dp(16),dp(15))
-            background=getDrawable(R.drawable.bg_glass_card_elevated); elevation=dp(3).toFloat(); isClickable=true; isFocusable=true; installGlassPressScale(); setOnClickListener { action() }
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(12), dp(4), dp(12))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
         }
-        val icon = FrameLayout(this).apply {
-            background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(235,245,255),Color.rgb(246,250,255))).apply { cornerRadius=dp(8).toFloat(); setStroke(dp(1),Color.rgb(218,230,242)) }
-            addView(FileTypeIconView(this@MainActivity, kindOverride = "storage"), FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
-        }
-        card.addView(icon,LinearLayout.LayoutParams(dp(58),dp(58)).apply { setMargins(0,0,dp(14),0) })
-        val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
-        info.addView(text(label,16f,ink,true))
+        item.addView(FileTypeIconView(this, kindOverride = "storage"),
+            LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(14) })
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        info.addView(text(label, 15f, ink, true))
         try {
             val stats = StatFs(volume.path)
             val total = stats.totalBytes.coerceAtLeast(1L)
             val free = stats.availableBytes.coerceAtLeast(0L)
             val used = (total - free).coerceAtLeast(0L)
             val percent = ((used * 100L) / total).toInt().coerceIn(0, 100)
-            info.addView(text("$percent% used • ${sizeText(free)} free",12f,muted))
+            info.addView(text("$percent% used • ${sizeText(free)} free", 12f, muted))
             info.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                 max = 100
                 progress = percent
                 progressTintList = android.content.res.ColorStateList.valueOf(accent)
-                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(218, 232, 244))
-            }, LinearLayout.LayoutParams(-1, dp(6)).apply { topMargin = dp(8) })
+                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(230, 233, 237))
+            }, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(7) })
         } catch (_: Exception) {
-            info.addView(text(if(removable) "Removable storage" else "Shared internal storage",12f,muted))
+            info.addView(text(if (removable) "Removable storage" else "Shared internal storage", 12f, muted))
         }
-        card.addView(info,LinearLayout.LayoutParams(0,-2,1f))
-        card.addView(IconView("back",muted).apply { rotation=180f },LinearLayout.LayoutParams(dp(20),dp(20)))
-        return card.also { (it.layoutParams as? LinearLayout.LayoutParams)?.bottomMargin=dp(10) }
+        item.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        item.addView(IconView("back", muted).apply { rotation = 180f },
+            LinearLayout.LayoutParams(dp(18), dp(18)))
+        return item
     }
     private fun iconButton(kind: String, action: () -> Unit): View = FrameLayout(this).apply {
         isClickable = true
