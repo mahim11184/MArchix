@@ -636,7 +636,7 @@ class MainActivity : ComponentActivity() {
             setSingleLine(true)
             textSize = 14f
             setPadding(dp(14), dp(4), dp(14), dp(4))
-            background = rounded(Color.WHITE, Color.rgb(220, 226, 230), 12)
+            background = getDrawable(R.drawable.bg_glass_pill)
             setText(query)
             visibility = if (query.isNotEmpty()) View.VISIBLE else View.GONE
             addTextChangedListener(object : TextWatcher {
@@ -787,7 +787,7 @@ class MainActivity : ComponentActivity() {
                     val chosen = selected.containsKey(key)
                     val item = row().apply {
                         setPadding(dp(12), dp(7), dp(10), dp(7))
-                        background = if (chosen) rounded(Color.rgb(226, 242, 250), Color.TRANSPARENT, 0) else null
+                        background = getDrawable(if (chosen) R.drawable.bg_glass_pill else R.drawable.bg_glass_panel)
                         setOnClickListener {
                             if (selected.isNotEmpty()) toggleSelection(file)
                             else if (entry.directory) openDirectory(file) else openFile(file)
