@@ -45,15 +45,17 @@ class MainActivity : ComponentActivity() {
         private const val PREF_ANDROID_DATA_URI = "android_data_tree_uri"
         private const val PREF_ANDROID_OBB_URI = "android_obb_tree_uri"
     }
-    private val accent = Color.rgb(104, 191, 255)
-    private val bg = Color.rgb(10, 15, 24)
-    private val ink = Color.rgb(239, 246, 255)
-    private val muted = Color.rgb(157, 177, 199)
-    private val paleBlue = Color.rgb(28, 42, 58)
-    private val glass = Color.argb(204, 20, 23, 29)
+    private val accent = Color.rgb(33, 126, 210)
+    private val bg = Color.rgb(247, 249, 252)
+    private val ink = Color.rgb(31, 41, 55)
+    private val muted = Color.rgb(103, 115, 130)
+    private val paleBlue = Color.rgb(232, 242, 252)
+    private val glass = Color.rgb(255, 255, 255)
     private val prefs by lazy { getSharedPreferences("marchix", MODE_PRIVATE) }
     private var root: DocumentFile? = null
     private val stack = mutableListOf<DocumentFile>()
+    private val secondaryStack = mutableListOf<DocumentFile>()
+    private var activePanel = 0
     private val selected = linkedMapOf<String, DocumentFile>()
     private var clipboard = listOf<DocumentFile>()
     private var cutMode = false
@@ -72,7 +74,6 @@ class MainActivity : ComponentActivity() {
     private var listingRequestId = 0
     private var apkToolkitOpen = false
     private var apkToolkitScreen: ApkToolkitScreen? = null
-    private var fabMorphController: FabMorphController? = null
     private var mainFab: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -236,7 +237,25 @@ class MainActivity : ComponentActivity() {
         setPadding(dp(10), dp(10), dp(10), dp(10)); setOnClickListener { action() }
     }
     private fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    private fun current() = stack.lastOrNull()
+    private fun activeStack(): MutableList<DocumentFile> = if (activePanel == 0) stack else secondaryStack
+
+    private fun resetPanels(folder: DocumentFile?) {
+        stack.clear()
+        secondaryStack.clear()
+        if (folder != null) { stack.add(folder); secondaryStack.add(folder) }
+        activePanel = 0
+    }
+
+    private fun switchPanel(target: Int) {
+        if (target !in 0..1 || target == activePanel) return
+        if (secondaryStack.isEmpty()) secondaryStack.addAll(stack)
+        activePanel = target
+        selected.clear()
+        query = ""
+        render()
+    }
+
+    private fun current() = activeStack().lastOrNull()
 
     private fun render() {
         if (current() == null) renderHome() else renderBrowser()
