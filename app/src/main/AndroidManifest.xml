@@ -18,6 +18,7 @@
    android:grantUriPermissions="true">
    <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
   </provider>
+  <activity android:name=".Module4Activity" android:exported="false" />
   <activity android:name=".ToolsActivity" android:exported="false" />
   <activity android:name=".WirelessShareActivity" android:exported="false" />
   <service android:name=".WirelessShareService" android:exported="false" android:foregroundServiceType="dataSync" />
