@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -52,6 +54,8 @@ fun FileExplorerScreen(
     val engine = remember { WindowsFileEngine() }
     val scope = rememberCoroutineScope()
     var currentPath by remember { mutableStateOf(Path.of(System.getProperty("user.home"))) }
+    var zipArchive by remember { mutableStateOf<Path?>(null) }
+    val searchFocusRequester = remember { FocusRequester() }
     var entries by remember { mutableStateOf<List<FileEntry>>(emptyList()) }
     var drives by remember { mutableStateOf<List<DriveInfo>>(emptyList()) }
     var quick by remember { mutableStateOf<List<QuickLocation>>(emptyList()) }
@@ -84,7 +88,7 @@ fun FileExplorerScreen(
                 if (pushHistory && path != currentPath) history = history + currentPath
                 currentPath = path.toAbsolutePath().normalize()
                 addressText = currentPath.toString()
-                entries = engine.list(currentPath, showHidden)
+                entries = if (zipArchive != null && zipArchive == currentPath) engine.zipBrowse(zipArchive!!) else engine.list(currentPath, showHidden)
                 selected = emptySet(); anchor = null; menu = null
                 previewText = null; previewImage = null
                 status = "${entries.size} items"
@@ -169,10 +173,12 @@ fun FileExplorerScreen(
                         engine.rename(p, dialogValue); dialog = null; refresh(currentPath)
                     }
                     "extract" -> {
-                        val p = paths.firstOrNull() ?: return@launch
+                        val p = if (zipArchive != null) zipArchive!! else paths.firstOrNull() ?: return@launch
+                        val destination = if (zipArchive != null) zipArchive!!.parent ?: currentPath else currentPath
                         busy = true; progress = 0
-                        engine.extractZip(p, currentPath) { progress = it }
-                        refresh(currentPath)
+                        engine.extractZip(p, destination) { progress = it }
+                        zipArchive = null
+                        refresh(destination)
                     }
                     "zip" -> {
                         val output = currentPath.resolve(dialogValue.ifBlank { "Archive.zip" })
@@ -192,10 +198,24 @@ fun FileExplorerScreen(
     }
 
     fun openEntry(entry: FileEntry) {
-        if (entry.isDirectory) refresh(entry.path, true)
+        if (zipArchive != null) {
+            status = "Archive entries are shown read-only. Use Extract ZIP to unpack the archive."
+        } else if (entry.isDirectory) refresh(entry.path, true)
         else if (entry.extension == "zip") {
-            status = "ZIP preview is available through Extract ZIP; opening the archive with Windows Explorer."
-            perform("open", entry)
+            scope.launch {
+                try {
+                    busy = true
+                    zipArchive = entry.path
+                    currentPath = entry.path
+                    addressText = "ZIP: " + entry.path
+                    entries = engine.zipBrowse(entry.path)
+                    selected = emptySet()
+                    status = entries.size.toString() + " archive entries"
+                } catch (e: Exception) {
+                    zipArchive = null
+                    status = e.message ?: "Cannot read ZIP"
+                } finally { busy = false }
+            }
         } else perform("open", entry)
     }
 
@@ -214,12 +234,16 @@ fun FileExplorerScreen(
                     ctrl && event.key == Key.C -> { perform("copy"); true }
                     ctrl && event.key == Key.X -> { perform("cut"); true }
                     ctrl && event.key == Key.V -> { perform("paste"); true }
-                    ctrl && event.key == Key.F -> { true }
+                    ctrl && event.key == Key.F -> { searchFocusRequester.requestFocus(); true }
                     ctrl && event.key == Key.A -> { selected = filtered.map { it.path }.toSet(); true }
                     event.key == Key.Delete && event.isShiftPressed -> { perform("permanent"); true }
                     event.key == Key.Delete -> { perform("trash"); true }
                     event.key == Key.F5 -> { refresh(currentPath); true }
-                    event.key == Key.Backspace -> { currentPath.parent?.let { refresh(it, true) }; true }
+                    event.key == Key.Backspace -> {
+                        if (zipArchive != null) { val parent = zipArchive!!.parent; zipArchive = null; if (parent != null) refresh(parent) }
+                        else currentPath.parent?.let { refresh(it, true) }
+                        true
+                    }
                     event.isAltPressed && event.key == Key.DirectionLeft -> { history.lastOrNull()?.let { history = history.dropLast(1); refresh(it) }; true }
                     event.key == Key.F2 && selected.isNotEmpty() -> { dialogValue = selected.first().fileName.toString(); dialog = "rename"; true }
                     else -> false
@@ -237,7 +261,7 @@ fun FileExplorerScreen(
                     Spacer(Modifier.width(18.dp))
                     BasicTextField(
                         value = search, onValueChange = { search = it },
-                        modifier = Modifier.weight(1f).widthIn(max = 440.dp).background(Color(0xFF252D38), RoundedCornerShape(9.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f).widthIn(max = 440.dp).focusRequester(searchFocusRequester).background(Color(0xFF252D38), RoundedCornerShape(9.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
                         singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = GlassText, fontSize = 13.sp),
                         decorationBox = { inner -> if (search.isEmpty()) Text("Search this folder  (Ctrl+F)", color = GlassMuted, fontSize = 13.sp); inner() }
                     )
@@ -282,7 +306,7 @@ fun FileExplorerScreen(
                             BasicTextField(addressText, { addressText = it }, Modifier.weight(1f).background(Color(0xFF252D38), RoundedCornerShape(8.dp)).padding(9.dp), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = GlassText))
                             TextButton(onClick = { runCatching { refresh(Path.of(addressText), true) }; addressEdit = false }) { Text("Go", color = GlassAccent) }
                         } else {
-                            Text(currentPath.toString(), color = GlassText, modifier = Modifier.weight(1f).clickable { addressText = currentPath.toString(); addressEdit = true }, maxLines = 1)
+                            Text(if (zipArchive != null) "ZIP: " + zipArchive else currentPath.toString(), color = GlassText, modifier = Modifier.weight(1f).clickable { addressText = currentPath.toString(); addressEdit = true }, maxLines = 1)
                             IconButton(onClick = { addressEdit = true; addressText = currentPath.toString() }) { Icon(Icons.Default.Edit, null, tint = GlassMuted) }
                         }
                         IconButton(onClick = { gridMode = !gridMode }) { Icon(if (gridMode) Icons.Default.ViewList else Icons.Default.GridView, null, tint = GlassMuted) }
@@ -312,7 +336,7 @@ fun FileExplorerScreen(
                         } else {
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                                 filtered.forEach { item ->
-                                    GlassFileRow(item, item.path in selected, { choose(item, false, false) }, { openEntry(item) }) { pos ->
+                                    GlassFileRow(item, item.path in selected, { ctrl, shift -> choose(item, ctrl, shift) }, { openEntry(item) }) { pos ->
                                         menu = MenuState(item, pos.x, pos.y)
                                     }
                                 }
@@ -326,7 +350,7 @@ fun FileExplorerScreen(
                         TextButton(onClick = { dialog = "new-folder"; dialogValue = "" }) { Text("+ Folder", color = GlassAccent) }
                         TextButton(onClick = { dialog = "new-file"; dialogValue = "" }) { Text("+ File", color = GlassAccent) }
                         TextButton(onClick = { dialog = "zip"; dialogValue = "Archive.zip" }) { Text("ZIP", color = GlassAccent) }
-                        TextButton(onClick = { perform("extract") }) { Text("Extract", color = GlassAccent) }
+                        TextButton(onClick = { if (zipArchive != null) perform("extract", FileEntry(zipArchive!!, zipArchive!!.fileName.toString(), false, 0, 0, false, false, "zip")) else perform("extract") }) { Text("Extract", color = GlassAccent) }
                     }
                     if (busy && progress > 0) LinearProgressIndicator(progress / 100f, Modifier.fillMaxWidth(), color = GlassAccent)
                 }
