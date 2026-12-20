@@ -20,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
+import androidx.fragment.app.FragmentActivity
 import java.io.*
 import java.security.SecureRandom
 import java.util.zip.ZipEntry
@@ -33,7 +34,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
-class Module4Activity : ComponentActivity() {
+class Module4Activity : FragmentActivity() {
     private val prefs by lazy { getSharedPreferences("marchix_module4", MODE_PRIVATE) }
     private lateinit var root: LinearLayout
     private var player: MediaPlayer? = null
@@ -245,7 +246,11 @@ class Module4Activity : ComponentActivity() {
                     raw.write("MARCHIX1".toByteArray(Charsets.US_ASCII));raw.write(if(folder)1 else 0);raw.write(salt);raw.write(nonce)
                     val cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key,GCMParameterSpec(128,nonce))
                     CipherOutputStream(raw,cipher).use { encrypted ->
-                        if(folder) zipTree(uri,encrypted) else contentResolver.openInputStream(uri)?.use { it.copyTo(encrypted) } ?: throw IOException("Cannot read source")
+                        if(folder) {
+                            val temp=File(cacheDir,"marchix-vault-temp.zip")
+                            try { FileOutputStream(temp).use { zipOut -> zipTree(uri,zipOut) }; FileInputStream(temp).use { it.copyTo(encrypted) } }
+                            finally { temp.delete() }
+                        } else contentResolver.openInputStream(uri)?.use { it.copyTo(encrypted) } ?: throw IOException("Cannot read source")
                     }
                 }
                 runOnUiThread { Toast.makeText(this,"Encrypted vault entry saved",Toast.LENGTH_LONG).show();showVaultEntries() }
