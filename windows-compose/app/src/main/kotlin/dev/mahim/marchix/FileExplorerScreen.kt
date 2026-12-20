@@ -61,6 +61,8 @@ fun WindowScope.FileExplorerScreen(
     var drives by remember { mutableStateOf<List<DriveInfo>>(emptyList()) }
     var quick by remember { mutableStateOf<List<QuickLocation>>(emptyList()) }
     var selected by remember { mutableStateOf<Set<Path>>(emptySet()) }
+    var ctrlHeld by remember { mutableStateOf(false) }
+    var shiftHeld by remember { mutableStateOf(false) }
     var anchor by remember { mutableStateOf<Path?>(null) }
     var clipboard by remember { mutableStateOf<List<Path>>(emptyList()) }
     var cutMode by remember { mutableStateOf(false) }
@@ -229,6 +231,8 @@ fun WindowScope.FileExplorerScreen(
         Modifier.fillMaxSize().background(Color(0xFF0B1018), RoundedCornerShape(18.dp))
             .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(18.dp))
             .onPreviewKeyEvent { event ->
+                if (event.key == Key.CtrlLeft || event.key == Key.CtrlRight) { ctrlHeld = event.type == KeyEventType.KeyDown; return@onPreviewKeyEvent true }
+                if (event.key == Key.ShiftLeft || event.key == Key.ShiftRight) { shiftHeld = event.type == KeyEventType.KeyDown; return@onPreviewKeyEvent true }
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 val ctrl = event.isCtrlPressed
                 when {
@@ -350,7 +354,7 @@ fun WindowScope.FileExplorerScreen(
                         } else {
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                                 filtered.forEach { item ->
-                                    GlassFileRow(item, item.path in selected, { ctrl, shift -> choose(item, ctrl, shift) }, { openEntry(item) }) { pos ->
+                                    GlassFileRow(item, item.path in selected, { choose(item, ctrlHeld, shiftHeld) }, { openEntry(item) }) { pos ->
                                         menu = MenuState(item, pos.x, pos.y)
                                     }
                                 }
