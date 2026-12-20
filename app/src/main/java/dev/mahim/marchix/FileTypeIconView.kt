@@ -79,10 +79,10 @@ class FileTypeIconView(
         } else if (directory || kind == "folder") {
             val folder = Path().apply {
                 moveTo(-19f, -9f); lineTo(-5f, -9f); lineTo(0f, -4f)
-                lineTo(19f, -4f); quadraticTo(21f, -4f, 21f, -1f)
-                lineTo(18f, 15f); quadraticTo(18f, 18f, 15f, 18f)
-                lineTo(-16f, 18f); quadraticTo(-20f, 18f, -20f, 14f)
-                lineTo(-20f, -6f); quadraticTo(-20f, -9f, -19f, -9f); close()
+                lineTo(19f, -4f); quadTo(21f, -4f, 21f, -1f)
+                lineTo(18f, 15f); quadTo(18f, 18f, 15f, 18f)
+                lineTo(-16f, 18f); quadTo(-20f, 18f, -20f, 14f)
+                lineTo(-20f, -6f); quadTo(-20f, -9f, -19f, -9f); close()
             }
             paint.style = Paint.Style.FILL
             canvas.drawPath(folder, paint)
@@ -91,9 +91,9 @@ class FileTypeIconView(
         } else {
             val doc = Path().apply {
                 moveTo(-13f, -20f); lineTo(5f, -20f); lineTo(15f, -10f)
-                lineTo(15f, 19f); quadraticTo(15f, 21f, 12f, 21f)
-                lineTo(-12f, 21f); quadraticTo(-15f, 21f, -15f, 18f)
-                lineTo(-15f, -17f); quadraticTo(-15f, -20f, -13f, -20f); close()
+                lineTo(15f, 19f); quadTo(15f, 21f, 12f, 21f)
+                lineTo(-12f, 21f); quadTo(-15f, 21f, -15f, 18f)
+                lineTo(-15f, -17f); quadTo(-15f, -20f, -13f, -20f); close()
             }
             paint.style = Paint.Style.FILL
             paint.color = Color.rgb(226, 239, 251)
