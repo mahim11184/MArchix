@@ -244,48 +244,110 @@ class MainActivity : ComponentActivity() {
 
     private fun renderHome() {
         val frame = FrameLayout(this)
-        page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundResource(R.drawable.bg_ambient_backdrop) }
+        page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(20))
+            setBackgroundResource(R.drawable.bg_ambient_backdrop)
+        }
+
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(20),dp(18),dp(20),dp(22))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(73,151,211),Color.rgb(126,194,231))).apply {
-                cornerRadii = floatArrayOf(0f,0f,0f,0f,dp(28).toFloat(),dp(28).toFloat(),dp(28).toFloat(),dp(28).toFloat())
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(22))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(19, 55, 91), Color.rgb(22, 93, 145), Color.rgb(25, 44, 70))
+            ).apply {
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(1), Color.argb(90, 143, 202, 255))
             }
+            elevation = dp(5).toFloat()
         }
         val top = row()
-        top.addView(ImageView(this).apply { setImageResource(R.drawable.icon); scaleType=ImageView.ScaleType.FIT_CENTER },LinearLayout.LayoutParams(dp(40),dp(40)).apply { setMargins(0,0,dp(10),0) })
-        top.addView(text("MArchix",25f,Color.WHITE,true),LinearLayout.LayoutParams(0,-2,1f))
-        top.addView(FrameLayout(this).apply { addView(IconView("more",Color.WHITE),FrameLayout.LayoutParams(dp(24),dp(24),Gravity.CENTER)); setPadding(dp(10),dp(10),dp(10),dp(10)); setOnClickListener { mainMenu() } })
-        header.addView(top)
-        header.addView(text("Your storage",16f,Color.WHITE,true).apply { setPadding(0,dp(24),0,dp(4)) })
-        header.addView(text("All your drives in one place",12f,Color.WHITE).apply { alpha=.9f })
-        page.addView(header)
-        page.addView(text("STORAGE",11f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) })
-        val drives = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(14),0,dp(14),0) }
-        drives.addView(storageTile("Main storage",Environment.getExternalStorageDirectory(),false) {
-            if (hasAllFilesAccess()) useAllFilesRoot() else if (root == null) requestAllFilesAccess()
-            stack.clear(); root?.let { stack.add(it) }; render()
+        top.addView(FileTypeIconView(this, kindOverride = "storage"), LinearLayout.LayoutParams(dp(48), dp(48)))
+        top.addView(LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(text("MArchix", 24f, Color.WHITE, true))
+            addView(text("Your files. Your space.", 12f, Color.rgb(190, 218, 244)))
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) })
+        top.addView(FrameLayout(this).apply {
+            addView(IconView("more", Color.WHITE), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setOnClickListener { mainMenu() }
         })
+        header.addView(top)
+        header.addView(text("Manage storage across your devices", 13f, Color.rgb(211, 231, 249)).apply {
+            setPadding(0, dp(16), 0, 0)
+        })
+        page.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
+
+        page.addView(text("STORAGE LOCATIONS", 11f, accent, true).apply {
+            setPadding(dp(4), 0, 0, dp(10))
+        })
+        val drives = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        drives.addView(storageTile("Internal storage", Environment.getExternalStorageDirectory(), false) {
+            if (hasAllFilesAccess()) useAllFilesRoot() else if (root == null) requestAllFilesAccess()
+            stack.clear()
+            root?.let { stack.add(it) }
+            render()
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         removableStorageRoots().forEachIndexed { index, drive ->
-            val label = if (index == 0) "SD card" else "USB drive"
-            drives.addView(storageTile(label,drive,true) { openStorageVolume(drive) },LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(10) })
+            drives.addView(storageTile(if (index == 0) "SD card" else "USB drive", drive, true) {
+                openStorageVolume(drive)
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
         page.addView(drives)
-        val cleanupRow = row().apply {
-            setPadding(dp(16), dp(2), dp(16), dp(2))
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        }
-        cleanupRow.addView(button("Free up space") { openStorageCleanup() })
-        page.addView(cleanupRow, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(2)
+
+        page.addView(text("QUICK ACCESS", 11f, accent, true).apply {
+            setPadding(dp(4), dp(12), 0, dp(10))
         })
-        page.addView(text("QUICK ACCESS",11f,accent,true).apply { setPadding(dp(20),dp(22),dp(20),dp(10)) })
-        val downloads = homeShortcut("download","Downloads",Color.rgb(74,157,218)) { openHomeFolder("Download") }
-        page.addView(downloads,LinearLayout.LayoutParams(dp(112),dp(120)).apply { setMargins(dp(14),0,0,0) })
-        page.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
-        frame.addView(page,FrameLayout.LayoutParams(-1,-1))
+        val shortcuts = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val entries = listOf(
+            Triple("download", "Downloads", "Download"),
+            Triple("image", "Images", "DCIM"),
+            Triple("audio", "Audio", "Music"),
+            Triple("video", "Videos", "Movies")
+        )
+        entries.forEach { (icon, label, folder) ->
+            shortcuts.addView(homeShortcut(icon, label, accent) { openHomeFolder(folder) },
+                LinearLayout.LayoutParams(0, dp(112), 1f).apply {
+                    marginStart = dp(3)
+                    marginEnd = dp(3)
+                })
+        }
+        page.addView(shortcuts)
+
+        val cleanup = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = getDrawable(R.drawable.bg_glass_card_elevated)
+            installGlassPressScale()
+            setOnClickListener { openStorageCleanup() }
+        }
+        cleanup.addView(FileTypeIconView(this, kindOverride = "storage"), LinearLayout.LayoutParams(dp(42), dp(42)))
+        cleanup.addView(LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text("Storage cleanup", 14f, ink, true))
+            addView(text("Find temporary files and review app storage", 11f, muted))
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) })
+        cleanup.addView(text("›", 27f, accent, true))
+        page.addView(cleanup, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(18)
+            bottomMargin = dp(12)
+        })
+
+        val scroll = ScrollView(this).apply {
+            clipToPadding = false
+            isFillViewport = true
+            addView(page)
+        }
+        frame.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         setContentView(frame)
     }
-
 
     private fun applyGlassInsets(root: View) {
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -358,33 +420,25 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun homeShortcut(iconName: String, label: String, color: Int, action: () -> Unit): View {
-        val item = LinearLayout(this).apply {
+        val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setOnClickListener { action() }
+            setPadding(dp(5), dp(10), dp(5), dp(8))
+            background = getDrawable(R.drawable.bg_glass_card_elevated)
             isClickable = true
             isFocusable = true
+            installGlassPressScale()
+            setOnClickListener { action() }
         }
-        val tile = FrameLayout(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.argb(235,222,244,255), Color.argb(175,184,222,247))).apply {
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.argb(190,255,255,255))
-            }
-            elevation = dp(3).toFloat()
-        }
-        tile.addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_downloads); scaleType=ImageView.ScaleType.FIT_CENTER }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
-        item.addView(tile, LinearLayout.LayoutParams(-1, dp(82)).apply {
-            setMargins(dp(4), dp(3), dp(4), dp(3))
-        })
-        item.addView(text(label, 13f, ink).apply {
+        tile.addView(FileTypeIconView(this@MainActivity, kindOverride = iconName),
+            LinearLayout.LayoutParams(dp(44), dp(44)))
+        tile.addView(text(label, 11f, ink, true).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
-            maxLines = 2
+            maxLines = 1
+            setPadding(0, dp(7), 0, 0)
         })
-        return item
+        return tile
     }
-
 
     private fun iconKind(file: DocumentFile): String = when (extension(file)) {
         "png","jpg","jpeg","webp","gif","bmp" -> "image"
@@ -813,8 +867,23 @@ class MainActivity : ComponentActivity() {
                     }
                     val iconName = if (chosen) "selected" else if (entry.directory) "folder" else iconKind(file)
                     val iconTint = if (chosen) accent else if (entry.directory) Color.rgb(230, 166, 67) else Color.rgb(91, 139, 183)
-                    item.addView(IconView(iconName, iconTint), LinearLayout.LayoutParams(dp(42), dp(42)).apply {
-                        setMargins(dp(5), 0, dp(10), 0)
+                    val iconColumn = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        setPadding(dp(2), 0, dp(2), 0)
+                    }
+                    if (chosen) {
+                        iconColumn.addView(IconView("selected", accent), LinearLayout.LayoutParams(dp(36), dp(36)))
+                    } else {
+                        iconColumn.addView(FileTypeIconView(this@MainActivity, extension(file), entry.directory),
+                            LinearLayout.LayoutParams(dp(38), dp(38)))
+                    }
+                    iconColumn.addView(text(
+                        if (entry.directory) "FOLDER" else ".\${extension(file).ifBlank { "FILE" }.uppercase(Locale.ROOT)}",
+                        8.5f, if (chosen) accent else muted, true
+                    ).apply { gravity = Gravity.CENTER; maxLines = 1 })
+                    item.addView(iconColumn, LinearLayout.LayoutParams(dp(58), dp(58)).apply {
+                        setMargins(dp(2), 0, dp(5), 0)
                     })
                     val details = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
@@ -824,9 +893,9 @@ class MainActivity : ComponentActivity() {
                     details.addView(text(entry.name, 16f, ink).apply { maxLines = 1 })
                     val meta = if (entry.directory) "Folder" else "${sizeText(entry.length)}  •  ${entry.mime?.substringAfter("/") ?: "File"}"
                     details.addView(text(meta, 11f, muted).apply { maxLines = 1 })
-                    item.addView(details, LinearLayout.LayoutParams(0, dp(52), 1f))
+                    item.addView(details, LinearLayout.LayoutParams(0, dp(58), 1f))
                     item.addView(iconButton("more") { fileMenu(file, item) })
-                    listing.addView(item, LinearLayout.LayoutParams(-1, dp(68)))
+                    listing.addView(item, LinearLayout.LayoutParams(-1, dp(78)))
                     listing.addView(View(this).apply { setBackgroundColor(Color.rgb(232, 234, 236)) }, LinearLayout.LayoutParams(-1, dp(1)))
                 }
             }
