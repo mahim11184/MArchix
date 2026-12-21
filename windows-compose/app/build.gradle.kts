@@ -24,6 +24,7 @@ dependencies {
     implementation("org.tukaani:xz:1.10")
     implementation("com.github.junrar:junrar:7.5.5")
     implementation("net.dongliu:apk-parser:2.6.10")
+    implementation("org.apache.pdfbox:pdfbox:2.0.32")
 }
 
 compose.desktop {
