@@ -55,7 +55,7 @@ class UniversalArchive(private val resolver: ContentResolver, private val cacheD
                     CompressorStreamFactory().createCompressorInputStream(kind,ins).use { stream ->
                         FileOutputStream(unpacked).use { stream.copyTo(it) }
                     }
-                    if (format==Format.GZIP && looksLikeTar(unpacked)) {
+                    if (format==Format.GZIP && looksLikeTarFile(unpacked)) {
                         extractTarFile(unpacked,root)
                         unpacked.delete()
                     } else {
@@ -68,6 +68,12 @@ class UniversalArchive(private val resolver: ContentResolver, private val cacheD
         } catch(e:Exception) { root.deleteRecursively(); throw IOException("Cannot extract ${format.name}: ${e.message}",e) }
         finally { staged.delete() }
         return root
+    }
+    private fun looksLikeTarFile(file:File):Boolean = FileInputStream(file).use { input ->
+        val head=ByteArray(512)
+        var count=0
+        while(count<head.size) { val n=input.read(head,count,head.size-count); if(n<0)break; count+=n }
+        count>=512 && looksLikeTar(head)
     }
     private fun looksLikeTar(bytes:ByteArray):Boolean {
         if(bytes.size<512)return false
