@@ -142,6 +142,9 @@ fun WindowScope.FileExplorerScreen(
                         previewText = withContextIo { Files.newBufferedReader(chosen.path).use { it.readText().take(12000) } }
                     } else if (chosen.extension in setOf("png","jpg","jpeg","bmp","gif")) {
                         previewImage = withContextIo { ImageIO.read(chosen.path.toFile())?.toComposeImageBitmap() }
+                    } else if (chosen.extension == "pdf") {
+                        previewText = withContextIo { MediaToolkit.readPdfText(chosen.path) }
+                        previewImage = withContextIo { MediaToolkit.renderPdfFirstPage(chosen.path).toComposeImageBitmap() }
                     }
                 } catch (_: Exception) { }
             }
