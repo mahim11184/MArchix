@@ -790,7 +790,8 @@ class MainActivity : ComponentActivity() {
                 val directory: Boolean,
                 val length: Long,
                 val modified: Long,
-                val mime: String?
+                val mime: String?,
+                val childCount: Int
             )
             val entries = try {
                 val docs: List<DocumentFile> = if (folder.uri.scheme == "file") {
@@ -809,7 +810,8 @@ class MainActivity : ComponentActivity() {
                             directory = document.isDirectory,
                             length = if (document.isDirectory) 0L else document.length(),
                             modified = document.lastModified(),
-                            mime = document.type
+                            mime = document.type,
+                            childCount = if (document.isDirectory) runCatching { document.listFiles().size }.getOrDefault(0) else 0
                         )
                     } catch (_: Exception) { null }
                 }.let { items ->
@@ -873,7 +875,7 @@ class MainActivity : ComponentActivity() {
                         setPadding(dp(8), 0, dp(6), 0)
                     }
                     details.addView(text(entry.name, 16f, ink).apply { maxLines = 1 })
-                    val meta = if (entry.directory) "Folder" else "${sizeText(entry.length)}  •  ${entry.mime?.substringAfter("/") ?: "File"}"
+                    val meta = if (entry.directory) "Folder • ${entry.childCount} ${if (entry.childCount == 1) "item" else "items"}" else "${sizeText(entry.length)}  •  ${entry.mime?.substringAfter("/") ?: extension(file).ifBlank { "File" }}"
                     details.addView(text(meta, 11f, muted).apply { maxLines = 1 })
                     item.addView(details, LinearLayout.LayoutParams(0, dp(58), 1f))
                     item.addView(iconButton("more") { fileMenu(file, item) })
@@ -1373,8 +1375,7 @@ class MainActivity : ComponentActivity() {
         when (extension(file)) {
             "txt", "md", "log", "json", "xml", "csv", "html", "htm", "kt", "java", "js", "css", "yaml", "yml", "ini", "conf", "sh", "py" -> previewText(file)
             "png", "jpg", "jpeg", "webp", "gif", "bmp" -> previewImage(file)
-            "zip" -> browseZip(file)
-            else -> openWithExternalApp(file)
+            else -> if (isZipSignature(file)) browseZip(file) else openWithExternalApp(file)
         }
     }
 
@@ -1433,6 +1434,15 @@ class MainActivity : ComponentActivity() {
             window.statusBarColor = Color.BLACK; window.navigationBarColor = Color.BLACK; window.decorView.systemUiVisibility = 0
         } catch (e: Exception) { viewerOpen = false; toast("Cannot display image: ${e.message}") }
     }
+
+    private fun isZipSignature(file: DocumentFile): Boolean = try {
+        openInput(file)?.use { input ->
+            val b = ByteArray(4); val n = input.read(b)
+            n >= 4 && b[0] == 0x50.toByte() && b[1] == 0x4b.toByte() &&
+                (b[2] == 0x03.toByte() || b[2] == 0x05.toByte() || b[2] == 0x07.toByte()) &&
+                (b[3] == 0x04.toByte() || b[3] == 0x06.toByte() || b[3] == 0x08.toByte())
+        } ?: false
+    } catch (_: Exception) { false }
 
     private fun browseZip(file: DocumentFile) {
         try {
