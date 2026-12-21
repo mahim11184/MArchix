@@ -91,7 +91,7 @@ fun WindowScope.FileExplorerScreen(
                 if (pushHistory && path != currentPath) history = history + currentPath
                 currentPath = path.toAbsolutePath().normalize()
                 addressText = currentPath.toString()
-                entries = if (zipArchive != null && zipArchive == currentPath) engine.zipBrowse(zipArchive!!) else engine.list(currentPath, showHidden)
+                entries = if (zipArchive != null && zipArchive == currentPath) engine.archiveBrowse(zipArchive!!) else engine.list(currentPath, showHidden)
                 selected = emptySet(); anchor = null; menu = null
                 previewText = null; previewImage = null
                 status = "${entries.size} items"
@@ -179,7 +179,7 @@ fun WindowScope.FileExplorerScreen(
                         val p = if (zipArchive != null) zipArchive!! else paths.firstOrNull() ?: return@launch
                         val destination = if (zipArchive != null) zipArchive!!.parent ?: currentPath else currentPath
                         busy = true; progress = 0
-                        engine.extractZip(p, destination) { progress = it }
+                        engine.extractArchive(p, destination) { progress = it }
                         zipArchive = null
                         refresh(destination)
                     }
@@ -204,19 +204,19 @@ fun WindowScope.FileExplorerScreen(
         if (zipArchive != null) {
             status = "Archive entries are shown read-only. Use Extract ZIP to unpack the archive."
         } else if (entry.isDirectory) refresh(entry.path, true)
-        else if (entry.extension == "zip") {
+        else if (ArchiveEngine.supports(entry.extension)) {
             scope.launch {
                 try {
                     busy = true
                     zipArchive = entry.path
                     currentPath = entry.path
-                    addressText = "ZIP: " + entry.path
+                    addressText = "Archive: " + entry.path
                     entries = engine.zipBrowse(entry.path)
                     selected = emptySet()
                     status = entries.size.toString() + " archive entries"
                 } catch (e: Exception) {
                     zipArchive = null
-                    status = e.message ?: "Cannot read ZIP"
+                    status = e.message ?: "Cannot read archive"
                 } finally { busy = false }
             }
         } else perform("open", entry)
@@ -312,7 +312,7 @@ fun WindowScope.FileExplorerScreen(
                             TextButton(onClick = { runCatching { refresh(Path.of(addressText), true) }; addressEdit = false }) { Text("Go", color = GlassAccent) }
                         } else {
                             if (zipArchive != null) {
-                                Text("ZIP: " + zipArchive, color = GlassText, modifier = Modifier.weight(1f).clickable { addressText = zipArchive.toString(); addressEdit = true }, maxLines = 1)
+                                Text("Archive: " + zipArchive, color = GlassText, modifier = Modifier.weight(1f).clickable { addressText = zipArchive.toString(); addressEdit = true }, maxLines = 1)
                             } else {
                                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                                     val root = currentPath.root
