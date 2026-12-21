@@ -1314,8 +1314,19 @@ class MainActivity : ComponentActivity() {
         actions += SpringGlassMenu.Entry("Copy") { clipboard = listOf(file); cutMode = false; updateFabForClipboard(); toast("Copied. Tap Paste in the floating button.") }
         actions += SpringGlassMenu.Entry("Share") { share(file) }
         actions += SpringGlassMenu.Entry("Details") { details(file) }
-        if (!file.isDirectory && extension(file) in listOf("zip", "zipx", "apk", "apks", "xapk")) {
-            actions += SpringGlassMenu.Entry("Extract here") { current()?.let { extractZipWithEngine(file, it) } }
+        if (!file.isDirectory && UniversalArchive(contentResolver, cacheDir).detect(file.uri) != UniversalArchive.Format.UNKNOWN) {
+            actions += SpringGlassMenu.Entry("Extract here • detect archive format") {
+                try {
+                    val format = UniversalArchive(contentResolver, cacheDir).detect(file.uri)
+                    val extracted = UniversalArchive(contentResolver, cacheDir).extract(file.uri)
+                    activeStack().add(DocumentFile.fromFile(extracted))
+                    query = ""
+                    render()
+                    toast("Extracted ${format.name.replace('_', ' ')} archive")
+                } catch (e: Exception) {
+                    toast("Extraction failed: ${e.message ?: "unsupported or damaged archive"}")
+                }
+            }
         }
         return actions
     }
