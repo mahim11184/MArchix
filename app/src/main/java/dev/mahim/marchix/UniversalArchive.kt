@@ -11,7 +11,7 @@ import java.io.*
 class UniversalArchive(private val resolver: ContentResolver, private val cacheDir: File) {
     enum class Format { ZIP, RAR, SEVEN_Z, TAR, AR, CPIO, GZIP, BZIP2, XZ, ZSTD, UNKNOWN }
     fun detect(uri: Uri): Format {
-        val b=ByteArray(512); val n=resolver.openInputStream(uri)?.use { it.read(b) } ?: return Format.UNKNOWN
+        val b=ByteArray(512); val n=resolver.openInputStream(uri)?.use { input -> var total=0; while(total<b.size) { val read=input.read(b,total,b.size-total); if(read<0) break; total+=read }; total } ?: return Format.UNKNOWN
         fun sig(vararg x:Int)=n>=x.size && x.indices.all { (b[it].toInt() and 255)==x[it] }
         return when {
             sig(0x50,0x4b,0x03,0x04)||sig(0x50,0x4b,0x05,0x06)||sig(0x50,0x4b,0x07,0x08)->Format.ZIP
