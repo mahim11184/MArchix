@@ -134,11 +134,10 @@ class WindowsFileEngine {
     }
 
     suspend fun delete(path: Path, permanent: Boolean) = withContext(Dispatchers.IO) {
-        if (!permanent && Desktop.isDesktopSupported()) {
-            val desktop = Desktop.getDesktop()
-            if (desktop.isSupported(Desktop.Action.MOVE_TO_TRASH) && desktop.moveToTrash(path.toFile())) return@withContext
+        if (!permanent) {
+            if (WindowsNativeApi.moveToRecycleBin(path.toAbsolutePath().toString())) return@withContext
+            throw IOException("Windows Shell could not move this item to the Recycle Bin. Use Shift+Delete for permanent deletion.")
         }
-        if (!permanent) throw IOException("Windows Recycle Bin is unavailable. Use Shift+Delete to permanently delete.")
         deleteRecursively(path)
     }
 
