@@ -10,10 +10,10 @@ import java.nio.file.Path
 import java.util.zip.ZipFile
 
 object ArchiveEngine {
-    private val streamFormats = setOf("zip", "tar", "jar", "ar", "arj", "cpio", "dump")
+    private val streamFormats = setOf("zip", "apk", "tar", "jar", "ar", "arj", "cpio", "dump")
 
     fun supports(extension: String): Boolean =
-        extension.lowercase() in streamFormats + setOf("7z", "rar")
+        extension.lowercase() in streamFormats + setOf("7z", "rar", "apk")
 
     fun list(archivePath: Path): List<FileEntry> {
         val extension = archivePath.fileName.toString().substringAfterLast('.', "").lowercase()
