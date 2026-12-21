@@ -13,7 +13,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 /** First APK toolkit screen: local test signing, custom JKS/BKS signing, keystore creation and inspection. */
-class ApkToolkitScreen(private val activity: Activity, private val onBack: () -> Unit, initialApkUri: Uri? = null) {
+class ApkToolkitScreen(private val activity: Activity, private val onBack: () -> Unit, private val initialApkUri: Uri? = null) {
     companion object {
         private const val PICK_APK = 7101
         private const val PICK_KEYSTORE = 7102
@@ -67,6 +67,7 @@ class ApkToolkitScreen(private val activity: Activity, private val onBack: () ->
         console = label("Ready.")
         console.setTextIsSelectable(true)
         root.addView(ScrollView(activity).apply { addView(console) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        if (initialApkUri != null) root.post { inspect() }
         return root
     }
 
