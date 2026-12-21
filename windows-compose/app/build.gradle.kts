@@ -29,7 +29,7 @@ compose.desktop {
     application {
         mainClass = "dev.mahim.marchix.MainKt"
         nativeDistributions {
-            targetFormats(TargetFormat.Exe, TargetFormat.Msi)
+            targetFormats(TargetFormat.Exe)
             packageName = "MArchix"
             packageVersion = "1.0.0"
             description = "MArchix Windows File Manager"
@@ -61,6 +61,6 @@ val generateWindowsIcon by tasks.registering {
         icon.asFile.writeBytes(bytes)
     }
 }
-tasks.matching { it.name == "processResources" || it.name == "packageExe" || it.name == "packageMsi" || it.name == "createDistributable" }.configureEach {
+tasks.matching { it.name == "processResources" || it.name == "packageExe" || it.name == "createDistributable" }.configureEach {
     dependsOn(generateWindowsIcon)
 }
