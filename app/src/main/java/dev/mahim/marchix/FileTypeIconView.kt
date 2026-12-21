@@ -75,14 +75,16 @@ class FileTypeIconView(
             paint.color = folderLight
             canvas.drawPath(front, paint)
         } else if (kind == "storage" || kind == "drive") {
-            paint.color = Color.rgb(110, 124, 138)
-            canvas.drawRoundRect(5f, 10f, 43f, 38f, 4f, 4f, paint)
-            paint.color = Color.rgb(241, 244, 247)
-            canvas.drawRoundRect(9f, 15f, 39f, 32f, 2f, 2f, paint)
-            paint.color = Color.rgb(110, 124, 138)
-            canvas.drawCircle(14f, 26f, 2f, paint)
-            canvas.drawCircle(21f, 26f, 2f, paint)
-            canvas.drawCircle(28f, 26f, 2f, paint)
+            paint.color = Color.rgb(36, 126, 190)
+            canvas.drawRoundRect(4f, 9f, 44f, 39f, 5f, 5f, paint)
+            paint.color = Color.rgb(226, 242, 255)
+            canvas.drawRoundRect(8f, 14f, 40f, 34f, 3f, 3f, paint)
+            paint.color = Color.rgb(36, 126, 190)
+            canvas.drawRoundRect(12f, 18f, 36f, 30f, 2f, 2f, paint)
+            paint.color = Color.WHITE
+            canvas.drawCircle(15f, 24f, 1.5f, paint)
+            canvas.drawCircle(21f, 24f, 1.5f, paint)
+            canvas.drawCircle(27f, 24f, 1.5f, paint)
         } else if (kind == "download") {
             paint.color = accent
             paint.style = Paint.Style.STROKE
@@ -152,6 +154,19 @@ class FileTypeIconView(
                     canvas.drawLine(16f, 29f, 31f, 29f, paint)
                     canvas.drawLine(16f, 35f, 27f, 35f, paint)
                 }
+            }
+        }
+        if (!directory && kind !in setOf("image", "video", "audio", "pdf", "apk", "apps", "zip", "rar", "7z", "tar", "gz", "archive", "download", "storage", "drive")) {
+            val suffix = extension.removePrefix(".").uppercase().take(4)
+            if (suffix.isNotBlank()) {
+                paint.style = Paint.Style.FILL
+                paint.color = accent
+                canvas.drawRoundRect(10f, 31f, 38f, 41f, 2f, 2f, paint)
+                paint.color = Color.WHITE
+                paint.textAlign = Paint.Align.CENTER
+                paint.textSize = if (suffix.length > 3) 6.5f else 7.5f
+                paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                canvas.drawText(suffix, 24f, 38.5f, paint)
             }
         }
         canvas.restore()
