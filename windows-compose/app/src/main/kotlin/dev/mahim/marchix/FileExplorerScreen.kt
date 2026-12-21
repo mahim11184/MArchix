@@ -68,7 +68,7 @@ fun WindowScope.FileExplorerScreen(
     var cutMode by remember { mutableStateOf(false) }
     var gridMode by remember { mutableStateOf(false) }
     var sidebarOpen by remember { mutableStateOf(true) }
-    var previewOpen by remember { mutableStateOf(true) }
+    var previewOpen by remember { mutableStateOf(false) }
     var addressEdit by remember { mutableStateOf(false) }
     var addressText by remember { mutableStateOf(currentPath.toString()) }
     var search by remember { mutableStateOf("") }
@@ -228,8 +228,8 @@ fun WindowScope.FileExplorerScreen(
     val previewWidth by animateDpAsState(if (previewOpen) 270.dp else 0.dp, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow), label = "preview")
 
     Box(
-        Modifier.fillMaxSize().background(Color(0xFF0B1018), RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(18.dp))
+        Modifier.fillMaxSize().background(Color(0xFFF3F6FA), RoundedCornerShape(18.dp))
+            .border(1.dp, Color(0xFFE3EAF2), RoundedCornerShape(18.dp))
             .onPreviewKeyEvent { event ->
                 if (event.key == Key.CtrlLeft || event.key == Key.CtrlRight) { ctrlHeld = event.type == KeyEventType.KeyDown; return@onPreviewKeyEvent true }
                 if (event.key == Key.ShiftLeft || event.key == Key.ShiftRight) { shiftHeld = event.type == KeyEventType.KeyDown; return@onPreviewKeyEvent true }
@@ -258,7 +258,7 @@ fun WindowScope.FileExplorerScreen(
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             WindowDraggableArea {
                 Row(
-                    Modifier.fillMaxWidth().height(54.dp).background(Color(0xD9141820), RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp))
+                    Modifier.fillMaxWidth().height(54.dp).background(Color(0xFFFFFFFF), RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp))
                         .border(1.dp, GlassBorder, RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp)).padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -266,7 +266,7 @@ fun WindowScope.FileExplorerScreen(
                     Spacer(Modifier.width(18.dp))
                     BasicTextField(
                         value = search, onValueChange = { search = it },
-                        modifier = Modifier.weight(1f).widthIn(max = 440.dp).focusRequester(searchFocusRequester).background(Color(0xFF252D38), RoundedCornerShape(9.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f).widthIn(max = 440.dp).focusRequester(searchFocusRequester).background(Color(0xFFF0F4F8), RoundedCornerShape(9.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
                         singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = GlassText, fontSize = 13.sp),
                         decorationBox = { inner -> if (search.isEmpty()) Text("Search this folder  (Ctrl+F)", color = GlassMuted, fontSize = 13.sp); inner() }
                     )
@@ -296,7 +296,7 @@ fun WindowScope.FileExplorerScreen(
                                 LinearProgressIndicator(
                                     progress = if (d.totalBytes > 0) ((d.totalBytes - d.freeBytes).toFloat() / d.totalBytes).coerceIn(0f,1f) else 0f,
                                     modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)),
-                                    color = GlassAccent, backgroundColor = Color(0x334C5A6A)
+                                    color = GlassAccent, backgroundColor = Color(0xFFE3EAF2)
                                 )
                             }
                         }
@@ -308,7 +308,7 @@ fun WindowScope.FileExplorerScreen(
                 GlassSurface(Modifier.weight(1f).fillMaxHeight()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (addressEdit) {
-                            BasicTextField(addressText, { addressText = it }, Modifier.weight(1f).background(Color(0xFF252D38), RoundedCornerShape(8.dp)).padding(9.dp), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = GlassText))
+                            BasicTextField(addressText, { addressText = it }, Modifier.weight(1f).background(Color(0xFFF0F4F8), RoundedCornerShape(8.dp)).padding(9.dp), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = GlassText))
                             TextButton(onClick = { runCatching { refresh(Path.of(addressText), true) }; addressEdit = false }) { Text("Go", color = GlassAccent) }
                         } else {
                             if (zipArchive != null) {
@@ -343,7 +343,7 @@ fun WindowScope.FileExplorerScreen(
                             LazyVerticalGrid(GridCells.Adaptive(145.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(filtered, key = { it.path.toString() }) { item ->
                                     Column(
-                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (item.path in selected) Color(0x443B8BD8) else Color(0x1AFFFFFF))
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (item.path in selected) Color(0xFFDCEBFA) else Color(0x1AFFFFFF))
                                             .border(1.dp, GlassBorder, RoundedCornerShape(10.dp)).clickable { choose(item, ctrlHeld, shiftHeld) }.padding(12.dp)
                                     ) {
                                         Text(if (item.isDirectory) "📁" else "▤", fontSize = 26.sp, color = GlassAccent)
