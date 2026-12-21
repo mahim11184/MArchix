@@ -103,13 +103,35 @@ class ToolsActivity : ComponentActivity() {
 
     private fun action(label: String, detail: String, run: () -> Unit) {
         val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(16, 14, 16, 14)
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = 20f; setStroke(1, Color.rgb(224, 235, 245)) }
-            isClickable = true; isFocusable = true; setOnClickListener { run() }
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(14, 13, 12, 13)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.WHITE); cornerRadius = 18f
+                setStroke(1, Color.rgb(224, 235, 245))
+            }
+            isClickable = true; isFocusable = true; elevation = dp(1).toFloat()
+            setOnClickListener { run() }
         }
-        card.addView(TextView(this).apply { text = label; textSize = 16f; setTextColor(dark) })
-        card.addView(TextView(this).apply { text = detail; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, 5, 0, 0) })
-        root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 10 })
+        val glyph = when(label) {
+            "Code & Text Editor" -> "✎"
+            "Hex Editor" -> "⌗"
+            "File Diff" -> "⇄"
+            "Batch Rename" -> "✣"
+            else -> "#"
+        }
+        card.addView(TextView(this).apply {
+            text = glyph; textSize = 24f; gravity = Gravity.CENTER
+            setTextColor(Color.rgb(28, 112, 190))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(232, 244, 255)); cornerRadius = 14f
+            }
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val copy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(13), 0, dp(8), 0) }
+        copy.addView(TextView(this).apply { text = label; textSize = 15f; setTextColor(dark); setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        copy.addView(TextView(this).apply { text = detail; textSize = 11f; setTextColor(Color.rgb(112, 126, 143)); setPadding(0, dp(4), 0, 0) })
+        card.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+        card.addView(TextView(this).apply { text = "›"; textSize = 25f; setTextColor(Color.rgb(145, 160, 177)) })
+        root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
 
     private fun showHome() {
