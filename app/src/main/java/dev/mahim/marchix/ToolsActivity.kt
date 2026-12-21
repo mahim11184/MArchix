@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.Gravity
+import android.util.TypedValue
 import android.view.View
 import android.widget.*
 import androidx.activity.ComponentActivity
@@ -471,6 +472,8 @@ class ToolsActivity : ComponentActivity() {
         text = label; gravity = Gravity.CENTER; textSize = 12f; setTextColor(blue); setPadding(8, 12, 8, 12)
         setOnClickListener { action() }
     }
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     override fun onDestroy() { closeHex(); super.onDestroy() }
 }
