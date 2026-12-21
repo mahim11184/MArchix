@@ -44,7 +44,20 @@ private interface Kernel32Native : StdCallLibrary {
     ): Boolean
 }
 
+@com.sun.jna.Structure.FieldOrder("hwnd", "wFunc", "pFrom", "pTo", "fFlags", "fAnyOperationsAborted", "hNameMappings", "lpszProgressTitle")
+private class ShellFileOperation : com.sun.jna.Structure() {
+    @JvmField var hwnd: Pointer? = null
+    @JvmField var wFunc: Int = 0
+    @JvmField var pFrom: Pointer? = null
+    @JvmField var pTo: Pointer? = null
+    @JvmField var fFlags: Short = 0
+    @JvmField var fAnyOperationsAborted: Int = 0
+    @JvmField var hNameMappings: Pointer? = null
+    @JvmField var lpszProgressTitle: Pointer? = null
+}
+
 private interface Shell32Native : StdCallLibrary {
+    fun SHFileOperationW(operation: ShellFileOperation): Int
     fun ShellExecuteW(
         hwnd: Pointer?,
         operation: WString?,
@@ -140,6 +153,21 @@ object WindowsNativeApi {
         val handle = kernel.CreateFileW(WString(path), 0x40000000, 0, null, 1, 0x80, null)
         if (handle == null || Pointer.nativeValue(handle) == -1L) throw IOException("Win32 CreateFileW failed for: $path")
         if (!kernel.CloseHandle(handle)) throw IOException("Win32 CloseHandle failed for: $path")
+    }
+
+    fun moveToRecycleBin(path: String): Boolean {
+        if (!isWindows()) return false
+        val from = com.sun.jna.Memory(((path.length + 2) * 2).toLong())
+        from.setWideString(0, path)
+        val operation = ShellFileOperation().apply {
+            wFunc = 3 // FO_DELETE
+            pFrom = from // double-NUL terminated by zero-initialized Memory
+            fFlags = (0x40 or 0x10 or 0x4 or 0x400).toShort() // allow undo, quiet, no UI
+        }
+        operation.write()
+        val result = shell.SHFileOperationW(operation)
+        operation.read()
+        return result == 0 && operation.fAnyOperationsAborted == 0
     }
 
     fun open(path: String) {
