@@ -82,6 +82,14 @@ class ToolsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showHome()
+        intent.getStringExtra("marchix_open_uri")?.let { raw ->
+            runCatching { Uri.parse(raw) }.getOrNull()?.let { uri ->
+                val name = displayName(uri)
+                val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                if (ext in setOf("bin", "dll", "so", "exe", "dat", "class", "dex", "odex", "oat", "jar", "wasm")) openHex(uri)
+                else openEditor(uri)
+            }
+        }
     }
 
     private fun base(title: String) {
