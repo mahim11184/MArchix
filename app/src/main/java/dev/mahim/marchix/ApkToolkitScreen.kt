@@ -259,10 +259,34 @@ class ApkToolkitScreen(private val activity: Activity, private val onBack: () ->
         activity.startActivityForResult(intent, SAVE_KEYSTORE)
     }
     private fun action(title: String, click: () -> Unit) {
-        root.addView(TextView(activity).apply {
-            text = title; textSize = 15f; setTextColor(Color.rgb(28, 88, 143)); gravity = Gravity.CENTER_VERTICAL
-            setPadding(18, 14, 18, 14); setBackgroundColor(Color.WHITE); isClickable = true; setOnClickListener { click() }
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 1 })
+        val glyph = when {
+            title.startsWith("Choose") -> "▣"
+            title.startsWith("Inspect") -> "ⓘ"
+            title.startsWith("Sign") -> "✓"
+            title.startsWith("Generate") -> "＋"
+            title.startsWith("Save") -> "↓"
+            else -> "⚙"
+        }
+        val card = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(14, 12, 12, 12)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.WHITE); cornerRadius = 16f
+                setStroke(1, Color.rgb(222, 233, 245))
+            }
+            isClickable = true; isFocusable = true; setOnClickListener { click() }
+        }
+        card.addView(TextView(activity).apply {
+            text = glyph; textSize = 22f; gravity = Gravity.CENTER
+            setTextColor(Color.rgb(32, 117, 190))
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.rgb(231, 243, 255)); cornerRadius = 12f }
+        }, LinearLayout.LayoutParams(46, 46))
+        card.addView(TextView(activity).apply {
+            text = title; textSize = 14f; setTextColor(Color.rgb(35, 55, 78)); setTypeface(typeface, 1)
+            setPadding(14, 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        card.addView(TextView(activity).apply { text = "›"; textSize = 24f; setTextColor(Color.rgb(135, 154, 174)) })
+        root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { setMargins(14, 4, 14, 7) })
     }
     private fun label(value: String) = TextView(activity).apply {
         text = value; textSize = 12f; setTextColor(Color.rgb(82, 105, 129)); setPadding(18, 8, 18, 8)
