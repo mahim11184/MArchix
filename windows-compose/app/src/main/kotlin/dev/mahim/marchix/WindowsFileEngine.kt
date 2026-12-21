@@ -105,26 +105,23 @@ class WindowsFileEngine {
             Files.walkFileTree(source, object : SimpleFileVisitor<Path>() {
                 override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
                     val out = target.resolve(source.relativize(dir))
-                    Files.createDirectories(out)
+                    if (!Files.exists(out)) WindowsNativeApi.createDirectory(out.toString())
                     return FileVisitResult.CONTINUE
                 }
                 override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
                     val out = target.resolve(source.relativize(file))
-                    if (replace) Files.copy(file, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.COPY_ATTRIBUTES)
-                    else Files.copy(file, out, java.nio.file.StandardCopyOption.COPY_ATTRIBUTES)
+                    WindowsNativeApi.copyFile(file.toString(), out.toString(), replace)
                     return FileVisitResult.CONTINUE
                 }
             })
         } else {
-            if (replace) Files.copy(source, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.COPY_ATTRIBUTES)
-            else Files.copy(source, target, java.nio.file.StandardCopyOption.COPY_ATTRIBUTES)
+            WindowsNativeApi.copyFile(source.toString(), target.toString(), replace)
         }
     }
 
     suspend fun move(source: Path, destination: Path, replace: Boolean = false) = withContext(Dispatchers.IO) {
         val target = safeTarget(source, destination)
-        if (replace) Files.move(source, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-        else Files.move(source, target)
+        WindowsNativeApi.moveFile(source.toString(), target.toString(), replace)
     }
 
     suspend fun rename(source: Path, newName: String): Path = withContext(Dispatchers.IO) {
@@ -132,7 +129,7 @@ class WindowsFileEngine {
             "Invalid file name"
         }
         val target = source.resolveSibling(newName)
-        Files.move(source, target)
+        WindowsNativeApi.moveFile(source.toString(), target.toString())
         target
     }
 
@@ -149,21 +146,21 @@ class WindowsFileEngine {
         if (!Files.exists(path)) return
         Files.walkFileTree(path, object : SimpleFileVisitor<Path>() {
             override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                Files.delete(file); return FileVisitResult.CONTINUE
+                WindowsNativeApi.deleteFile(file.toString()); return FileVisitResult.CONTINUE
             }
             override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
                 if (exc != null) throw exc
-                Files.delete(dir); return FileVisitResult.CONTINUE
+                WindowsNativeApi.removeDirectory(dir.toString()); return FileVisitResult.CONTINUE
             }
         })
     }
 
     suspend fun createFolder(parent: Path, name: String): Path = withContext(Dispatchers.IO) {
-        Files.createDirectory(validChild(parent, name))
+        validChild(parent, name).also { WindowsNativeApi.createDirectory(it.toString()) }
     }
 
     suspend fun createFile(parent: Path, name: String): Path = withContext(Dispatchers.IO) {
-        Files.createFile(validChild(parent, name))
+        validChild(parent, name).also { WindowsNativeApi.createEmptyFile(it.toString()) }
     }
 
     suspend fun open(path: Path) = withContext(Dispatchers.IO) {
