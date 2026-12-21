@@ -310,7 +310,7 @@ class MainActivity : ComponentActivity() {
             minimumHeight = dp(56)
             setPadding(dp(2), 0, 0, 0)
         }
-        header.addView(FileTypeIconView(this, kindOverride = "storage"), LinearLayout.LayoutParams(dp(30), dp(30)))
+        header.addView(ImageView(this).apply { setImageResource(R.drawable.icon); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(38), dp(38)))
         header.addView(text("MArchix", 20f, ink, true), LinearLayout.LayoutParams(0, -2, 1f).apply {
             leftMargin = dp(10)
         })
@@ -1462,10 +1462,11 @@ class MainActivity : ComponentActivity() {
             // Stage SAF and shared-storage files in the app cache so external apps,
             // especially Android's package installer, can read them consistently.
             val ext = extension(file)
-            val mime = mimeForExtension(ext).takeIf { it != "*/*" }
+            val mime = file.type?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
+                ?: mimeForExtension(ext).takeIf { it != "*/*" }
                 ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
-                ?: file.type?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
-                ?: "*/*"
+                ?: java.net.URLConnection.guessContentTypeFromName(file.name ?: "")
+                ?: "application/octet-stream"
             val staged = File.createTempFile("marchix_open_", if (ext.isBlank()) ".bin" else ".$ext", cacheDir)
             openInput(file)?.use { input ->
                 FileOutputStream(staged, false).use { output ->
@@ -1476,12 +1477,12 @@ class MainActivity : ComponentActivity() {
             val contentUri = androidx.core.content.FileProvider.getUriForFile(
                 this, "$packageName.fileprovider", staged
             )
-            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            val viewIntent = Intent(if (ext == "apk") Intent.ACTION_INSTALL_PACKAGE else Intent.ACTION_VIEW).apply {
                 setDataAndType(contentUri, mime)
+                clipData = android.content.ClipData.newUri(contentResolver, file.name ?: "MArchix file", contentUri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                if (ext == "apk") addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            startActivity(Intent.createChooser(viewIntent, "Open with"))
+            startActivity(Intent.createChooser(viewIntent, "Open with").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         } catch (e: Exception) {
             toast(if (extension(file) == "apk")
                 "Cannot start APK installer: ${e.message}"
