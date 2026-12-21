@@ -135,15 +135,54 @@ class ToolsActivity : ComponentActivity() {
     }
 
     private fun showHome() {
-        base("MArchix Pro Tools")
-        action("Code & Text Editor", "Edit text, XML, JSON, smali, scripts • Find / Replace • Undo / Redo") { choose("editor") }
-        action("Hex Editor", "View and patch binary files in 256-byte pages without loading them into memory") { choose("hex") }
-        action("File Diff", "Compare two UTF-8 text files line by line") { pendingAction = "diff1"; openOne.launch(arrayOf("text/*", "application/json", "application/xml", "*/*")) }
-        action("Batch Rename", "Find / Replace, prefix, suffix, numbering, case and regex") { openTree.launch(null) }
-        action("Hash Calculator", "Streaming MD5, SHA-1, SHA-256 and CRC32") { choose("hash") }
+        base("MArchix  •  Pro Tools")
+        val intro = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(226, 240, 253))
+                cornerRadius = dp(22).toFloat()
+            }
+        }
+        intro.addView(TextView(this).apply {
+            text = "Power tools for your files"
+            textSize = 19f
+            setTextColor(dark)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        intro.addView(TextView(this).apply {
+            text = "Edit text, inspect binary data, compare files, rename folders and verify file integrity."
+            textSize = 12f
+            setTextColor(Color.rgb(82, 108, 134))
+            setPadding(0, dp(6), 0, 0)
+        })
+        root.addView(intro, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
         root.addView(TextView(this).apply {
-            text = "Note: Batch rename operates on direct children of the selected folder. SAF providers may reject renames; failures are reported individually."
-            textSize = 12f; setTextColor(Color.GRAY); setPadding(4, 10, 4, 4)
+            text = "EDIT & INSPECT"
+            textSize = 11f
+            setTextColor(Color.rgb(105, 125, 146))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(dp(3), 0, 0, dp(9))
+            letterSpacing = 0.08f
+        })
+        action("Code & Text Editor", "Text, XML, JSON, smali and scripts • Find / Replace • Undo / Redo") { choose("editor") }
+        action("Hex Editor", "Inspect and patch .bin, .dll, .so and other binary files") { choose("hex") }
+        root.addView(TextView(this).apply {
+            text = "FILE OPERATIONS"
+            textSize = 11f
+            setTextColor(Color.rgb(105, 125, 146))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(dp(3), dp(8), 0, dp(9))
+            letterSpacing = 0.08f
+        })
+        action("File Diff", "Compare two text files and review changed lines") { pendingAction = "diff1"; openOne.launch(arrayOf("text/*", "application/json", "application/xml", "*/*")) }
+        action("Batch Rename", "Rename folder items with find / replace, numbering and case rules") { openTree.launch(null) }
+        action("Hash Calculator", "Streaming MD5, SHA-1, SHA-256 and CRC32 checksums") { choose("hash") }
+        root.addView(TextView(this).apply {
+            text = "Operations use streaming I/O where possible. Batch rename affects direct children of the selected folder; storage providers may restrict renaming."
+            textSize = 11f
+            setTextColor(Color.rgb(112, 126, 143))
+            setPadding(dp(4), dp(12), dp(4), dp(8))
         })
     }
 
