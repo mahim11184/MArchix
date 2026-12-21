@@ -352,6 +352,23 @@ class MainActivity : ComponentActivity() {
         downloads.addView(IconView("back", muted).apply { rotation = 180f },
             LinearLayout.LayoutParams(dp(20), dp(20)))
         page.addView(downloads)
+        page.addView(text("Browse folders", 16f, ink, true).apply {
+            setPadding(dp(2), dp(16), 0, dp(5))
+        })
+        val folderShortcuts = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        listOf("Documents", "Pictures", "Music", "Movies").forEach { folderName ->
+            val shortcut = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(dp(3), dp(7), dp(3), dp(7))
+                isClickable = true; isFocusable = true
+                setOnClickListener { openHomeFolder(folderName) }
+            }
+            val kind = when(folderName) { "Pictures" -> "image"; "Music" -> "audio"; "Movies" -> "video"; else -> "document" }
+            shortcut.addView(FileTypeIconView(this, kindOverride = kind), LinearLayout.LayoutParams(dp(30), dp(30)))
+            shortcut.addView(text(folderName, 10f, ink, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
+            folderShortcuts.addView(shortcut, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        page.addView(folderShortcuts)
         val pinnedUris = prefs.getStringSet("pinned_quick_access", emptySet()).orEmpty().toList()
         pinnedUris.forEach { raw ->
             val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return@forEach
