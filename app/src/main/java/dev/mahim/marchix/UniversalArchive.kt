@@ -23,7 +23,7 @@ class UniversalArchive(private val resolver: ContentResolver, private val cacheD
             sig(0x28,0xb5,0x2f,0xfd)->Format.ZSTD
             sig(0x21,0x3c,0x61,0x72,0x63,0x68,0x3e,0x0a)->Format.AR
             sig(0x30,0x37,0x30,0x37,0x30,0x31)||sig(0x30,0x37,0x30,0x37,0x30,0x32)->Format.CPIO
-            n>=262 && String(b,257,5,Charsets.US_ASCII)=="ustar"->Format.TAR
+            n>=512 && looksLikeTar(b)->Format.TAR
             else->Format.UNKNOWN
         }
     }
@@ -51,15 +51,44 @@ class UniversalArchive(private val resolver: ContentResolver, private val cacheD
                 }
                 else->BufferedInputStream(FileInputStream(staged)).use { ins ->
                     val kind=when(format){Format.GZIP->CompressorStreamFactory.GZIP;Format.BZIP2->CompressorStreamFactory.BZIP2;Format.XZ->CompressorStreamFactory.XZ;else->CompressorStreamFactory.ZSTANDARD}
+                    val unpacked=File(root,".marchix-decompressed")
                     CompressorStreamFactory().createCompressorInputStream(kind,ins).use { stream ->
+                        FileOutputStream(unpacked).use { stream.copyTo(it) }
+                    }
+                    if (format==Format.GZIP && looksLikeTar(unpacked)) {
+                        extractTarFile(unpacked,root)
+                        unpacked.delete()
+                    } else {
                         val base=(uri.lastPathSegment?: "decompressed.bin").substringAfterLast('/').substringBeforeLast('.',"decompressed")
-                        FileOutputStream(File(root,base.ifBlank{"decompressed.bin"})).use { stream.copyTo(it) }
+                        val output=File(root,base.ifBlank{"decompressed.bin"})
+                        if(!unpacked.renameTo(output)) unpacked.copyTo(output,overwrite=true).also { unpacked.delete() }
                     }
                 }
             }
         } catch(e:Exception) { root.deleteRecursively(); throw IOException("Cannot extract ${format.name}: ${e.message}",e) }
         finally { staged.delete() }
         return root
+    }
+    private fun looksLikeTar(bytes:ByteArray):Boolean {
+        if(bytes.size<512)return false
+        if(String(bytes,257,5,Charsets.US_ASCII)=="ustar")return true
+        val raw=String(bytes,148,8,Charsets.US_ASCII).trim('\u0000',' ')
+        val expected=raw.toLongOrNull(8)?:return false
+        var sum=0L
+        for(i in 0 until 512) sum += if(i in 148..155) 32 else (bytes[i].toInt() and 255).toLong()
+        return sum==expected
+    }
+    private fun extractTarFile(file:File,root:File) {
+        BufferedInputStream(FileInputStream(file)).use { input ->
+            ArchiveStreamFactory().createArchiveInputStream<org.apache.commons.compress.archivers.ArchiveInputStream>(input).use { ar ->
+                while(true) {
+                    val entry=ar.nextEntry?:break
+                    val target=target(root,entry.name)?:continue
+                    if(entry.isDirectory)target.mkdirs()
+                    else { target.parentFile?.mkdirs(); FileOutputStream(target).use { ar.copyTo(it) } }
+                }
+            }
+        }
     }
     private fun target(root:File,name:String):File? {
         val clean=name.replace('\\','/').trimStart('/')
