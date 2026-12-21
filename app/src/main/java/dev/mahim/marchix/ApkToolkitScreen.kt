@@ -50,9 +50,11 @@ class ApkToolkitScreen(private val activity: Activity, private val onBack: () ->
         selectedLabel = label("No APK selected")
         selectedLabel.setPadding(18, 16, 18, 12)
         root.addView(selectedLabel)
-        initialApkUri?.let { uri ->
-            val name = DocumentFile.fromSingleUri(activity, uri)?.name ?: uri.lastPathSegment ?: "Selected APK"
-            selectedLabel.text = "Selected: $name"
+        val selectedUri: Uri? = apkUri
+        if (selectedUri != null) {
+            val documentName = runCatching { DocumentFile.fromSingleUri(activity, selectedUri)?.name }.getOrNull()
+            val displayName = documentName?.takeIf { it.isNotBlank() } ?: "Selected APK"
+            selectedLabel.text = "Selected: " + displayName
         }
         action("Choose APK") { pick(PICK_APK, "application/vnd.android.package-archive") }
         action("Cancel current job") { jobs.cancel(); log("Cancellation requested.") }
@@ -67,7 +69,7 @@ class ApkToolkitScreen(private val activity: Activity, private val onBack: () ->
         console = label("Ready.")
         console.setTextIsSelectable(true)
         root.addView(ScrollView(activity).apply { addView(console) }, LinearLayout.LayoutParams(-1, 0, 1f))
-        if (initialApkUri != null) root.post { inspect() }
+        if (apkUri != null) root.post { inspect() }
         return root
     }
 
