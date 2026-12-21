@@ -15,6 +15,16 @@ import java.io.IOException
  */
 private interface Kernel32Native : StdCallLibrary {
     fun GetLogicalDrives(): Int
+    fun CopyFileW(existingFileName: WString, newFileName: WString, failIfExists: Boolean): Boolean
+    fun MoveFileExW(existingFileName: WString, newFileName: WString, flags: Int): Boolean
+    fun DeleteFileW(fileName: WString): Boolean
+    fun RemoveDirectoryW(directoryName: WString): Boolean
+    fun CreateDirectoryW(directoryName: WString, securityAttributes: Pointer?): Boolean
+    fun CreateFileW(
+        fileName: WString, desiredAccess: Int, shareMode: Int, securityAttributes: Pointer?,
+        creationDisposition: Int, flagsAndAttributes: Int, templateFile: Pointer?
+    ): Pointer?
+    fun CloseHandle(handle: Pointer?): Boolean
     fun GetDriveTypeW(rootPathName: WString): Int
     fun GetVolumeInformationW(
         rootPathName: WString,
@@ -99,6 +109,37 @@ object WindowsNativeApi {
             )
         }
         return result
+    }
+
+    fun copyFile(source: String, destination: String, replace: Boolean = false) {
+        if (!kernel.CopyFileW(WString(source), WString(destination), !replace)) {
+            throw IOException("Win32 CopyFileW failed for: $source")
+        }
+    }
+
+    fun moveFile(source: String, destination: String, replace: Boolean = false) {
+        val flags = 0x2 or if (replace) 0x1 else 0
+        if (!kernel.MoveFileExW(WString(source), WString(destination), flags)) {
+            throw IOException("Win32 MoveFileExW failed for: $source")
+        }
+    }
+
+    fun deleteFile(path: String) {
+        if (!kernel.DeleteFileW(WString(path))) throw IOException("Win32 DeleteFileW failed for: $path")
+    }
+
+    fun removeDirectory(path: String) {
+        if (!kernel.RemoveDirectoryW(WString(path))) throw IOException("Win32 RemoveDirectoryW failed for: $path")
+    }
+
+    fun createDirectory(path: String) {
+        if (!kernel.CreateDirectoryW(WString(path), null)) throw IOException("Win32 CreateDirectoryW failed for: $path")
+    }
+
+    fun createEmptyFile(path: String) {
+        val handle = kernel.CreateFileW(WString(path), 0x40000000, 0, null, 1, 0x80, null)
+        if (handle == null || Pointer.nativeValue(handle) == -1L) throw IOException("Win32 CreateFileW failed for: $path")
+        if (!kernel.CloseHandle(handle)) throw IOException("Win32 CloseHandle failed for: $path")
     }
 
     fun open(path: String) {
