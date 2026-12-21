@@ -54,7 +54,13 @@ class Module4Activity : FragmentActivity() {
         if (uri != null) restoreVault(uri)
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); renderHome() }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        renderHome()
+        intent.getStringExtra("marchix_open_uri")?.let { raw ->
+            runCatching { Uri.parse(raw) }.getOrNull()?.let { uri -> showViewer(uri) }
+        }
+    }
     override fun onDestroy() { releaseMedia(); super.onDestroy() }
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun label(s: String, size: Float = 15f, bold: Boolean = false) = TextView(this).apply {
