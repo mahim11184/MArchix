@@ -16,6 +16,13 @@ dependencies {
     implementation(compose.material)
     implementation(compose.materialIconsExtended)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
+    // Direct JNA bindings to Win32 APIs (Kernel32 and Shell32), not an OS translation layer.
+    implementation("net.java.dev.jna:jna:5.16.0")
+    implementation("net.java.dev.jna:jna-platform:5.16.0")
+    // Broad archive format support for Windows file-manager operations.
+    implementation("org.apache.commons:commons-compress:1.27.1")
+    implementation("org.tukaani:xz:1.10")
+    implementation("com.github.junrar:junrar:7.5.5")
 }
 
 compose.desktop {
