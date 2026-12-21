@@ -352,6 +352,43 @@ class MainActivity : ComponentActivity() {
         downloads.addView(IconView("back", muted).apply { rotation = 180f },
             LinearLayout.LayoutParams(dp(20), dp(20)))
         page.addView(downloads)
+        val pinnedUris = prefs.getStringSet("pinned_quick_access", emptySet()).orEmpty().toList()
+        pinnedUris.forEach { raw ->
+            val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return@forEach
+            val pinned = runCatching {
+                if (uri.scheme == "file") DocumentFile.fromFile(File(uri.path ?: "")) else DocumentFile.fromSingleUri(this, uri)
+            }.getOrNull() ?: return@forEach
+            if (!pinned.exists()) return@forEach
+            val item = row().apply {
+                minimumHeight = dp(50); setPadding(dp(4), dp(5), dp(4), dp(5))
+                isClickable = true; isFocusable = true
+                setOnClickListener { if (pinned.isDirectory) { resetPanels(root); activeStack().add(pinned); render() } else openFile(pinned) }
+            }
+            item.addView(FileTypeIconView(this, extension(pinned), pinned.isDirectory), LinearLayout.LayoutParams(dp(30), dp(30)))
+            item.addView(text(pinned.name ?: "Pinned item", 14f, ink).apply { setPadding(dp(12), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+            item.addView(iconButton("more") {
+                val next = prefs.getStringSet("pinned_quick_access", emptySet()).orEmpty().toMutableSet()
+                next.remove(raw); prefs.edit().putStringSet("pinned_quick_access", next).apply(); renderHome()
+            })
+            page.addView(item)
+        }
+        page.addView(text("Tools", 16f, ink, true).apply { setPadding(dp(2), dp(20), 0, dp(8)) })
+        val tools = row()
+        fun homeTool(label: String, kind: String, action: () -> Unit) {
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                isClickable = true; isFocusable = true
+                setOnClickListener { action() }
+            }
+            tile.addView(FileTypeIconView(this, kindOverride = kind), LinearLayout.LayoutParams(dp(38), dp(38)))
+            tile.addView(text(label, 11f, ink, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(5), 0, 0) })
+            tools.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        homeTool("Cleanup", "storage") { openStorageCleanup() }
+        homeTool("APK Toolkit", "apk") { launchApkToolkit(null) }
+        homeTool("Media", "video") { startActivity(Intent(this, Module4Activity::class.java)) }
+        page.addView(tools)
         page.addView(View(this).apply { setBackgroundColor(Color.rgb(235, 238, 242)) },
             LinearLayout.LayoutParams(-1, dp(1)))
 
