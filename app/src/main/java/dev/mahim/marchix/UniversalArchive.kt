@@ -43,7 +43,7 @@ class UniversalArchive(private val resolver: ContentResolver, private val cacheD
                 }
                 Format.RAR->extractRar(staged,root)
                 Format.TAR,Format.AR,Format.CPIO->BufferedInputStream(FileInputStream(staged)).use { ins ->
-                    ArchiveStreamFactory().createArchiveInputStream<org.apache.commons.compress.archivers.ArchiveInputStream>(ins).use { ar ->
+                    ArchiveStreamFactory().createArchiveInputStream<org.apache.commons.compress.archivers.ArchiveInputStream<*>>(ins).use { ar ->
                         while(true) { val e=ar.nextEntry?:break; val t=target(root,e.name)?:continue
                             if(e.isDirectory)t.mkdirs() else { t.parentFile?.mkdirs(); FileOutputStream(t).use { ar.copyTo(it) } }
                         }
