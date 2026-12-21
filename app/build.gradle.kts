@@ -33,7 +33,7 @@ dependencies {
  implementation("net.lingala.zip4j:zip4j:2.11.5")
  implementation("org.apache.commons:commons-compress:1.27.1")
  implementation("org.tukaani:xz:1.10")
- implementation("com.github.junrar:junrar:7.5.5")
+ implementation("com.github.junrar:junrar:7.6.1")
  implementation("com.github.luben:zstd-jni:1.5.6-9")
  // APK signing and certificate handling
  implementation("com.android.tools.build:apksig:8.13.2")
