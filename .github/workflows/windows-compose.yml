@@ -25,18 +25,14 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-      - name: Install WiX Toolset for MSI packaging
-        shell: powershell
-        run: choco install wixtoolset --no-progress -y
       - name: Build Windows EXE and MSI
         shell: powershell
-        run: gradle --no-daemon -p windows-compose :app:packageExe :app:packageMsi
+        run: gradle --no-daemon -p windows-compose :app:packageExe
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:
-          name: MArchix-Compose-Windows-Installers
+          name: MArchix-Windows-EXE
           path: |
             windows-compose/app/build/compose/binaries/main/exe/*.exe
-            windows-compose/app/build/compose/binaries/main/msi/*.msi
           if-no-files-found: error
           retention-days: 14
