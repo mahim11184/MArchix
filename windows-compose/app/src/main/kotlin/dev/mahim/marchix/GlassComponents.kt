@@ -26,17 +26,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-val GlassBase = Color(0xD9141820)
-val GlassBorder = Color(0x26FFFFFF)
-val GlassText = Color(0xFFF2F5F8)
-val GlassMuted = Color(0xFF9CA9B8)
-val GlassAccent = Color(0xFF69B8FF)
+val GlassBase = Color(0xFFFFFFFF)
+val GlassBorder = Color(0xFFE3EAF2)
+val GlassText = Color(0xFF182536)
+val GlassMuted = Color(0xFF718096)
+val GlassAccent = Color(0xFF2878D0)
 
 @Composable
 fun GlassSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.background(
-            Brush.linearGradient(listOf(Color(0xE8171D27), GlassBase, Color(0xE8171D27))),
+            Brush.linearGradient(listOf(Color.White, GlassBase, Color.White)),
             RoundedCornerShape(16.dp)
         ).border(BorderStroke(1.dp, GlassBorder), RoundedCornerShape(16.dp)).padding(12.dp),
         content = content
