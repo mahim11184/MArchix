@@ -202,7 +202,7 @@ fun WindowScope.FileExplorerScreen(
 
     fun openEntry(entry: FileEntry) {
         if (zipArchive != null) {
-            status = "Archive entries are shown read-only. Use Extract ZIP to unpack the archive."
+            status = "Archive entries are shown read-only. Use Extract to unpack the archive."
         } else if (entry.isDirectory) refresh(entry.path, true)
         else if (ArchiveEngine.supports(entry.extension)) {
             scope.launch {
@@ -211,7 +211,7 @@ fun WindowScope.FileExplorerScreen(
                     zipArchive = entry.path
                     currentPath = entry.path
                     addressText = "Archive: " + entry.path
-                    entries = engine.zipBrowse(entry.path)
+                    entries = engine.archiveBrowse(entry.path)
                     selected = emptySet()
                     status = entries.size.toString() + " archive entries"
                 } catch (e: Exception) {
@@ -410,7 +410,7 @@ fun WindowScope.FileExplorerScreen(
         ) {
             menu?.let { m ->
                 GlassSurface(Modifier.offset { androidx.compose.ui.unit.IntOffset(m.x.toInt().coerceAtLeast(0), m.y.toInt().coerceAtLeast(0)) }.width(190.dp)) {
-                    listOf("Open" to "open", "Copy" to "copy", "Cut" to "cut", "Rename" to "rename", "Move to Recycle Bin" to "trash", "Delete permanently" to "permanent", "Extract ZIP" to "extract").forEach { (label, action) ->
+                    listOf("Open" to "open", "Copy" to "copy", "Cut" to "cut", "Rename" to "rename", "Move to Recycle Bin" to "trash", "Delete permanently" to "permanent", "Extract archive" to "extract").forEach { (label, action) ->
                         Text(label, color = GlassText, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable {
                             menu = null
                             if (action == "rename") { selected = setOf(m.entry.path); dialogValue = m.entry.name; dialog = "rename" }
