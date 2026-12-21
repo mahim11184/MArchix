@@ -2,7 +2,6 @@ package dev.mahim.marchix
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.awt.Desktop
 import java.io.IOException
 import java.nio.file.AccessDeniedException
 import java.nio.file.DirectoryStream
@@ -16,7 +15,6 @@ import java.nio.file.FileSystems
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
-import javax.swing.filechooser.FileSystemView
 import kotlin.io.path.extension
 import kotlin.io.path.isDirectory
 import kotlin.io.path.name
@@ -44,23 +42,17 @@ data class FileEntry(
 )
 
 class WindowsFileEngine {
-    private val fileSystemView = FileSystemView.getFileSystemView()
-
     suspend fun drives(): List<DriveInfo> = withContext(Dispatchers.IO) {
-        FileSystems.getDefault().rootDirectories.mapNotNull { root ->
-            try {
-                val file = root.toFile()
+        val nativeDrives = runCatching { WindowsNativeApi.drives() }.getOrElse { emptyList() }
+        if (nativeDrives.isNotEmpty()) nativeDrives.mapNotNull { drive ->
+            runCatching {
+                DriveInfo(Path.of(drive.root), drive.label, "${drive.type} · ${drive.fileSystem}", drive.totalBytes, drive.freeBytes)
+            }.getOrNull()
+        } else FileSystems.getDefault().rootDirectories.mapNotNull { root ->
+            runCatching {
                 val store = Files.getFileStore(root)
-                DriveInfo(
-                    root = root,
-                    label = runCatching { fileSystemView.getSystemDisplayName(file) }.getOrNull()
-                        ?.takeIf { it.isNotBlank() } ?: root.toString(),
-                    type = runCatching { fileSystemView.getSystemTypeDescription(file) }.getOrNull()
-                        ?: store.type(),
-                    totalBytes = store.totalSpace,
-                    freeBytes = store.usableSpace
-                )
-            } catch (_: Exception) { null }
+                DriveInfo(root, root.toString(), store.type(), store.totalSpace, store.usableSpace)
+            }.getOrNull()
         }
     }
 
@@ -175,10 +167,7 @@ class WindowsFileEngine {
     }
 
     suspend fun open(path: Path) = withContext(Dispatchers.IO) {
-        if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-            throw IOException("Opening files with the default Windows app is not supported on this system.")
-        }
-        Desktop.getDesktop().open(path.toFile())
+        WindowsNativeApi.open(path.toAbsolutePath().toString())
     }
 
     suspend fun zipBrowse(zipPath: Path): List<FileEntry> = withContext(Dispatchers.IO) {
