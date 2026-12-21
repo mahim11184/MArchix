@@ -13,7 +13,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 /** First APK toolkit screen: local test signing, custom JKS/BKS signing, keystore creation and inspection. */
-class ApkToolkitScreen(private val activity: Activity, private val onBack: () -> Unit) {
+class ApkToolkitScreen(private val activity: Activity, private val onBack: () -> Unit, initialApkUri: Uri? = null) {
     companion object {
         private const val PICK_APK = 7101
         private const val PICK_KEYSTORE = 7102
@@ -25,7 +25,7 @@ class ApkToolkitScreen(private val activity: Activity, private val onBack: () ->
     }
     private val engine = ApkSigningEngine(activity.contentResolver, activity.cacheDir)
     private val jobs = ApkToolkitJobRunner()
-    private var apkUri: Uri? = null
+    private var apkUri: Uri? = initialApkUri
     private var keystoreUri: Uri? = null
     private var signedOutput: File? = null
     private var generatedKeystore: File? = null
@@ -50,6 +50,10 @@ class ApkToolkitScreen(private val activity: Activity, private val onBack: () ->
         selectedLabel = label("No APK selected")
         selectedLabel.setPadding(18, 16, 18, 12)
         root.addView(selectedLabel)
+        initialApkUri?.let { uri ->
+            val name = DocumentFile.fromSingleUri(activity, uri)?.name ?: uri.lastPathSegment ?: "Selected APK"
+            selectedLabel.text = "Selected: $name"
+        }
         action("Choose APK") { pick(PICK_APK, "application/vnd.android.package-archive") }
         action("Cancel current job") { jobs.cancel(); log("Cancellation requested.") }
         action("Inspect APK • metadata + signatures") { inspect() }
