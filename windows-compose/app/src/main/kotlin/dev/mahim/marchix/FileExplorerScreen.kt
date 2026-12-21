@@ -136,7 +136,9 @@ fun WindowScope.FileExplorerScreen(
         if (chosen != null && !chosen.isDirectory) {
             scope.launch {
                 try {
-                    if (chosen.extension in setOf("txt","md","log","json","xml","kt","java","ini","cfg","properties","csv")) {
+                    if (chosen.extension == "apk") {
+                        previewText = withContextIo { ApkToolkit.inspect(chosen.path) }
+                    } else if (chosen.extension in setOf("txt","md","log","json","xml","kt","java","ini","cfg","properties","csv")) {
                         previewText = withContextIo { Files.newBufferedReader(chosen.path).use { it.readText().take(12000) } }
                     } else if (chosen.extension in setOf("png","jpg","jpeg","bmp","gif")) {
                         previewImage = withContextIo { ImageIO.read(chosen.path.toFile())?.toComposeImageBitmap() }
@@ -188,6 +190,10 @@ fun WindowScope.FileExplorerScreen(
                         busy = true; progress = 0
                         engine.createZip(paths, output) { progress = it }
                         dialog = null; refresh(currentPath)
+                    }
+                    "install-apk" -> {
+                        val p = paths.firstOrNull() ?: return@launch
+                        status = ApkToolkit.install(p)
                     }
                     "open" -> {
                         val p = paths.firstOrNull() ?: return@launch
@@ -370,6 +376,9 @@ fun WindowScope.FileExplorerScreen(
                         TextButton(onClick = { dialog = "new-file"; dialogValue = "" }) { Text("+ File", color = GlassAccent) }
                         TextButton(onClick = { dialog = "zip"; dialogValue = "Archive.zip" }) { Text("ZIP", color = GlassAccent) }
                         TextButton(onClick = { if (zipArchive != null) perform("extract", FileEntry(zipArchive!!, zipArchive!!.fileName.toString(), false, 0, 0, false, false, "zip")) else perform("extract") }) { Text("Extract", color = GlassAccent) }
+                        if (selected.size == 1 && selected.first().fileName.toString().endsWith(".apk", true)) {
+                            TextButton(onClick = { perform("install-apk") }) { Text("Install APK via ADB", color = GlassAccent) }
+                        }
                     }
                     if (busy && progress > 0) LinearProgressIndicator(progress / 100f, Modifier.fillMaxWidth(), color = GlassAccent)
                 }
