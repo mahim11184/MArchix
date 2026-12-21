@@ -166,39 +166,18 @@ class WindowsFileEngine {
         WindowsNativeApi.open(path.toAbsolutePath().toString())
     }
 
-    suspend fun zipBrowse(zipPath: Path): List<FileEntry> = withContext(Dispatchers.IO) {
-        ZipFile(zipPath.toFile()).use { zip ->
-            zip.entries().asSequence().map { entry ->
-                FileEntry(
-                    path = zipPath.resolve(entry.name.trimEnd('/')),
-                    name = entry.name,
-                    isDirectory = entry.isDirectory,
-                    size = entry.size.coerceAtLeast(0),
-                    modifiedMillis = entry.time.takeIf { it > 0 } ?: 0L,
-                    hidden = false,
-                    system = false,
-                    extension = entry.name.substringAfterLast('.', "").lowercase(),
-                    zipEntry = true
-                )
-            }.toList()
-        }
+    suspend fun archiveBrowse(archivePath: Path): List<FileEntry> = withContext(Dispatchers.IO) {
+        ArchiveEngine.list(archivePath)
     }
 
-    suspend fun extractZip(zipPath: Path, destination: Path, onProgress: suspend (Int) -> Unit = {}) = withContext(Dispatchers.IO) {
-        ZipFile(zipPath.toFile()).use { zip ->
-            val entries = zip.entries().asSequence().toList()
-            val root = destination.toAbsolutePath().normalize()
-            entries.forEachIndexed { index, entry ->
-                val output = root.resolve(entry.name).normalize()
-                if (!output.startsWith(root)) throw IOException("Unsafe ZIP entry path: ${entry.name}")
-                if (entry.isDirectory) Files.createDirectories(output)
-                else {
-                    Files.createDirectories(output.parent)
-                    zip.getInputStream(entry).use { input -> Files.newOutputStream(output).use { out -> input.copyTo(out) } }
-                }
-                withContext(Dispatchers.Main) { onProgress(((index + 1) * 100) / entries.size.coerceAtLeast(1)) }
-            }
+    suspend fun extractArchive(archivePath: Path, destination: Path, onProgress: suspend (Int) -> Unit = {}) = withContext(Dispatchers.IO) {
+        var count = 0
+        ArchiveEngine.extract(archivePath, destination) {
+            count++
+            // Archive formats do not all expose an entry count before extraction.
+            onProgress((count % 99).coerceAtLeast(1))
         }
+        withContext(Dispatchers.Main) { onProgress(100) }
     }
 
     suspend fun createZip(sources: List<Path>, output: Path, onProgress: suspend (Int) -> Unit = {}) = withContext(Dispatchers.IO) {
