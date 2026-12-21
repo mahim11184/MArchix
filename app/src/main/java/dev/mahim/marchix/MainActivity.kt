@@ -1197,25 +1197,29 @@ class MainActivity : ComponentActivity() {
         GlassPrompt.input(this, title, actionLabel = "Create", onSubmit = done)
     }
 
+    private fun launchApkToolkit(file: DocumentFile?) {
+        apkToolkitOpen = true
+        apkToolkitScreen = ApkToolkitScreen(this, {
+            apkToolkitOpen = false
+            apkToolkitScreen = null
+            render()
+        }, file?.uri)
+        setContentView(apkToolkitScreen!!.createView())
+    }
+
     private fun openWithMenu(file: DocumentFile) {
         val actions = listOf(
-            SpringGlassMenu.Entry("Editors & File Tools") {
-                startActivity(Intent(this, ToolsActivity::class.java))
+            SpringGlassMenu.Entry("Editors & File Tools • open selected file") {
+                startActivity(Intent(this, ToolsActivity::class.java).putExtra("marchix_open_uri", file.uri.toString()))
             },
             SpringGlassMenu.Entry("Wireless & USB OTG") {
                 startActivity(Intent(this, WirelessShareActivity::class.java))
             },
-            SpringGlassMenu.Entry("Media, Bookmarks & Vault") {
-                startActivity(Intent(this, Module4Activity::class.java))
+            SpringGlassMenu.Entry("Media tools • open selected file") {
+                startActivity(Intent(this, Module4Activity::class.java).putExtra("marchix_open_uri", file.uri.toString()))
             },
-            SpringGlassMenu.Entry("APK Toolkit") {
-                apkToolkitOpen = true
-                apkToolkitScreen = ApkToolkitScreen(this) {
-                    apkToolkitOpen = false
-                    apkToolkitScreen = null
-                    render()
-                }
-                setContentView(apkToolkitScreen!!.createView())
+            SpringGlassMenu.Entry("APK Toolkit • open selected APK") {
+                launchApkToolkit(file)
             },
             SpringGlassMenu.Entry("Installed apps") {
                 if (file.isDirectory) {
@@ -1237,6 +1241,13 @@ class MainActivity : ComponentActivity() {
         val actions = mutableListOf<SpringGlassMenu.Entry>()
         actions += SpringGlassMenu.Entry("Open") { if (file.isDirectory) openDirectory(file) else openFile(file) }
         actions += SpringGlassMenu.Entry("Open with") { openWithMenu(file) }
+        val pinned = prefs.getStringSet("pinned_quick_access", emptySet()).orEmpty().contains(file.uri.toString())
+        actions += SpringGlassMenu.Entry(if (pinned) "Unpin from Quick access" else "Pin to Quick access") {
+            val next = prefs.getStringSet("pinned_quick_access", emptySet()).orEmpty().toMutableSet()
+            if (pinned) next.remove(file.uri.toString()) else next.add(file.uri.toString())
+            prefs.edit().putStringSet("pinned_quick_access", next).apply()
+            toast(if (pinned) "Unpinned" else "Pinned to Quick access")
+        }
         val path = file.uri.takeIf { it.scheme == "file" }?.path.orEmpty()
         val readOnly = listOf("/system", "/system_ext", "/vendor", "/product", "/etc", "/proc", "/data/app", "/data")
             .any { path == it || path.startsWith("$it/") }
