@@ -1423,7 +1423,7 @@ class MainActivity : ComponentActivity() {
         when (extension(file)) {
             "txt", "md", "log", "json", "xml", "csv", "html", "htm", "kt", "java", "js", "css", "yaml", "yml", "ini", "conf", "sh", "py" -> previewText(file)
             "png", "jpg", "jpeg", "webp", "gif", "bmp" -> previewImage(file)
-            else -> if (isZipSignature(file)) browseZip(file) else openWithExternalApp(file)
+            else -> { val format = UniversalArchive(contentResolver, cacheDir).detect(file.uri); if (format != UniversalArchive.Format.UNKNOWN) browseUniversalArchive(file, format) else openWithExternalApp(file) }
         }
     }
 
@@ -1481,6 +1481,18 @@ class MainActivity : ComponentActivity() {
             setContentView(rootView)
             window.statusBarColor = Color.BLACK; window.navigationBarColor = Color.BLACK; window.decorView.systemUiVisibility = 0
         } catch (e: Exception) { viewerOpen = false; toast("Cannot display image: ${e.message}") }
+    }
+
+    private fun browseUniversalArchive(file: DocumentFile, format: UniversalArchive.Format) {
+        try {
+            val extracted = UniversalArchive(contentResolver, cacheDir).extract(file.uri)
+            activeStack().add(DocumentFile.fromFile(extracted))
+            query = ""
+            render()
+            toast("Opened ${format.name.replace('_',' ')} archive")
+        } catch (e: Exception) {
+            toast("Archive error: ${e.message ?: "unsupported or damaged archive"}")
+        }
     }
 
     private fun isZipSignature(file: DocumentFile): Boolean = try {
