@@ -3,6 +3,7 @@ package dev.mahim.marchix
 import android.content.ContentResolver
 import android.net.Uri
 import net.lingala.zip4j.ZipFile
+import org.apache.commons.compress.archivers.ArchiveEntry
 import org.apache.commons.compress.archivers.ArchiveStreamFactory
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.compressors.CompressorStreamFactory
@@ -43,7 +44,7 @@ class UniversalArchive(private val resolver: ContentResolver, private val cacheD
                 }
                 Format.RAR->extractRar(staged,root)
                 Format.TAR,Format.AR,Format.CPIO->BufferedInputStream(FileInputStream(staged)).use { ins ->
-                    ArchiveStreamFactory().createArchiveInputStream<org.apache.commons.compress.archivers.ArchiveInputStream<*>>(ins).use { ar ->
+                    ArchiveStreamFactory().createArchiveInputStream<ArchiveEntry>(ins).use { ar ->
                         while(true) { val e=ar.nextEntry?:break; val t=target(root,e.name)?:continue
                             if(e.isDirectory)t.mkdirs() else { t.parentFile?.mkdirs(); FileOutputStream(t).use { ar.copyTo(it) } }
                         }
@@ -86,7 +87,7 @@ class UniversalArchive(private val resolver: ContentResolver, private val cacheD
     }
     private fun extractTarFile(file:File,root:File) {
         BufferedInputStream(FileInputStream(file)).use { input ->
-            ArchiveStreamFactory().createArchiveInputStream<org.apache.commons.compress.archivers.ArchiveInputStream>(input).use { ar ->
+            ArchiveStreamFactory().createArchiveInputStream<ArchiveEntry>(input).use { ar ->
                 while(true) {
                     val entry=ar.nextEntry?:break
                     val target=target(root,entry.name)?:continue
