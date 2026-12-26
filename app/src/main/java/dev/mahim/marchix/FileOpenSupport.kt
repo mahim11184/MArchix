@@ -154,6 +154,7 @@ object FileOpenSupport {
         val horizontalPadding = dp(context, 32)
         val cellWidth = ((screenWidth - horizontalPadding) / 3).coerceAtLeast(dp(context, 84))
 
+        lateinit var pickerDialog: AlertDialog
         handlers.forEach { resolveInfo ->
             val appName = resolveInfo.loadLabel(pm)?.toString()
                 ?.takeIf { it.isNotBlank() } ?: resolveInfo.activityInfo.packageName
@@ -184,7 +185,7 @@ object FileOpenSupport {
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     }
-                    dialogHolder?.dismiss()
+                    if (::pickerDialog.isInitialized) pickerDialog.dismiss()
                 }
             }
             val icon = ImageView(context).apply {
@@ -211,20 +212,18 @@ object FileOpenSupport {
         scroll.addView(grid)
         outer.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val dialog = AlertDialog.Builder(context)
+        pickerDialog = AlertDialog.Builder(context)
             .setView(outer)
             .setNegativeButton("Cancel") { _, _ -> stagedFile.delete() }
             .create()
-        dialogHolder = dialog
-        dialog.setOnDismissListener {
+        pickerDialog.setOnDismissListener {
             // The selected app receives its own read grant; retain the cache copy for that app.
         }
-        dialog.show()
-        dialog.window?.setLayout(
+        pickerDialog.show()
+        pickerDialog.window?.setLayout(
             (screenWidth * 0.94f).toInt(),
             (context.resources.displayMetrics.heightPixels * 0.72f).toInt()
         )
     }
 
-    @Volatile private var dialogHolder: AlertDialog? = null
 }
