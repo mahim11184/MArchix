@@ -195,53 +195,15 @@ class FileListFragment : Fragment() {
     }
 
     private fun openFile(node: TabFileNode) {
-        val context = requireContext()
         try {
-            val raw = Uri.parse(node.uri)
-            val ext = node.name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)
-            val resolverType = runCatching { context.contentResolver.getType(raw) }.getOrNull()
-            val mime = resolverType?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
-                ?: tabMimeForExtension(ext)
-            val staged = File.createTempFile("marchix_tab_open_", if (ext.isBlank()) ".bin" else ".$ext", context.cacheDir)
-            val input = if (raw.scheme == "file") FileInputStream(File(raw.path ?: error("Invalid file path")))
-                else context.contentResolver.openInputStream(raw)
-            input?.use { source -> staged.outputStream().use { target -> source.copyTo(target) } }
-                ?: error("MArchix cannot read this file")
-            val contentUri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", staged)
-            val viewIntent = Intent(if (ext == "apk") Intent.ACTION_INSTALL_PACKAGE else Intent.ACTION_VIEW).apply {
-                setDataAndType(contentUri, mime)
-                clipData = android.content.ClipData.newUri(context.contentResolver, node.name, contentUri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            try {
-                startActivity(Intent.createChooser(viewIntent, "Open with"))
-            } catch (notFound: android.content.ActivityNotFoundException) {
-                if (mime != "*/*") {
-                    viewIntent.setDataAndType(contentUri, "*/*")
-                    startActivity(Intent.createChooser(viewIntent, "Open with"))
-                } else throw notFound
-            }
+            FileOpenSupport.open(requireContext(), Uri.parse(node.uri), node.name)
         } catch (e: Exception) {
-            Toast.makeText(context, "Cannot open ${node.name}: ${e.message ?: "no compatible app installed"}", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                requireContext(),
+                e.message ?: "Could not open this file",
+                Toast.LENGTH_LONG
+            ).show()
         }
-    }
-
-    private fun tabMimeForExtension(ext: String): String {
-        val known = mapOf(
-            "pdf" to "application/pdf", "apk" to "application/vnd.android.package-archive",
-            "txt" to "text/plain", "md" to "text/markdown", "csv" to "text/csv", "json" to "application/json",
-            "xml" to "application/xml", "html" to "text/html", "htm" to "text/html",
-            "jpg" to "image/jpeg", "jpeg" to "image/jpeg", "png" to "image/png", "gif" to "image/gif",
-            "webp" to "image/webp", "svg" to "image/svg+xml", "mp3" to "audio/mpeg",
-            "wav" to "audio/wav", "ogg" to "audio/ogg", "mp4" to "video/mp4",
-            "mkv" to "video/x-matroska", "webm" to "video/webm", "mov" to "video/quicktime",
-            "doc" to "application/msword", "docx" to "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "xls" to "application/vnd.ms-excel", "xlsx" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "ppt" to "application/vnd.ms-powerpoint", "pptx" to "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            "zip" to "application/zip", "rar" to "application/vnd.rar", "7z" to "application/x-7z-compressed",
-            "tar" to "application/x-tar", "gz" to "application/gzip"
-        )
-        return known[ext] ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
     }
 
     private fun toggleSelection(uri: String) {
