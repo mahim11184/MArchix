@@ -1,9 +1,20 @@
 package dev.mahim.marchix
 
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.view.Gravity
+import android.view.View
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import java.io.File
@@ -12,9 +23,7 @@ import java.net.URLConnection
 import java.util.Locale
 
 /**
- * Shared, safe file hand-off for both MArchix browsing modes.
- * Files are copied into MArchix cache and exposed through a read-only FileProvider URI,
- * so external apps never receive inaccessible raw file:// or foreign SAF URIs.
+ * Shared file hand-off and graphical app picker for both MArchix browsing modes.
  */
 object FileOpenSupport {
     private val knownMimeTypes = mapOf(
@@ -55,6 +64,9 @@ object FileOpenSupport {
         "glb" to "model/gltf-binary", "gltf" to "model/gltf+json"
     )
 
+    private fun dp(context: Context, value: Int): Int =
+        (value * context.resources.displayMetrics.density).toInt()
+
     fun open(context: Context, sourceUri: Uri, displayName: String) {
         val ext = displayName.substringAfterLast('.', "").lowercase(Locale.ROOT)
             .takeIf { it.matches(Regex("[a-z0-9]{1,12}")) }.orEmpty()
@@ -66,8 +78,7 @@ object FileOpenSupport {
             .firstOrNull { !it.isNullOrBlank() && it != "application/octet-stream" }
             ?: "*/*"
 
-        val suffix = if (ext.isNotEmpty()) ".$ext" else ".bin"
-        val staged = File.createTempFile("marchix_open_", suffix, context.cacheDir)
+        val staged = File.createTempFile("marchix_open_", if (ext.isNotEmpty()) ".$ext" else ".bin", context.cacheDir)
         try {
             val input = context.contentResolver.openInputStream(sourceUri)
                 ?: throw IllegalStateException("MArchix cannot read this file")
@@ -77,24 +88,143 @@ object FileOpenSupport {
             val contentUri = FileProvider.getUriForFile(
                 context, context.packageName + ".fileprovider", staged
             )
-            val action = if (ext == "apk") Intent.ACTION_INSTALL_PACKAGE else Intent.ACTION_VIEW
-            val viewIntent = Intent(action).apply {
-                setDataAndType(contentUri, if (ext == "apk") "application/vnd.android.package-archive" else mime)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, mime)
                 clipData = android.content.ClipData.newUri(
                     context.contentResolver, displayName.ifBlank { "MArchix file" }, contentUri
                 )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(
-                Intent.createChooser(viewIntent, "Open with")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            )
-        } catch (e: ActivityNotFoundException) {
-            staged.delete()
-            throw IllegalStateException("No installed app supports this file type ($mime)", e)
+            showAppPicker(context, intent, displayName, mime, staged)
         } catch (e: Exception) {
             staged.delete()
             throw e
         }
     }
+
+    private fun showAppPicker(
+        context: Context,
+        baseIntent: Intent,
+        displayName: String,
+        mime: String,
+        stagedFile: File
+    ) {
+        val pm = context.packageManager
+        val handlers = try {
+            pm.queryIntentActivities(baseIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+                .distinctBy { it.activityInfo.packageName }
+                .sortedBy { it.loadLabel(pm).toString().lowercase(Locale.ROOT) }
+        } catch (_: Exception) { emptyList() }
+
+        if (handlers.isEmpty()) {
+            stagedFile.delete()
+            throw ActivityNotFoundException("No installed app can open this file ($mime)")
+        }
+
+        val density = context.resources.displayMetrics.density
+        val outer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(context, 16), dp(context, 8), dp(context, 16), dp(context, 12))
+            setBackgroundColor(Color.WHITE)
+        }
+        val heading = TextView(context).apply {
+            text = "Open with"
+            textSize = 19f
+            setTextColor(Color.rgb(28, 42, 58))
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(context, 8), 0, dp(context, 3))
+        }
+        outer.addView(heading)
+        val subtitle = TextView(context).apply {
+            text = displayName
+            textSize = 12f
+            setTextColor(Color.rgb(105, 119, 135))
+            maxLines = 2
+            setPadding(0, 0, 0, dp(context, 12))
+        }
+        outer.addView(subtitle)
+
+        val scroll = ScrollView(context).apply { isFillViewport = true }
+        val grid = GridLayout(context).apply {
+            columnCount = 3
+            useDefaultMargins = false
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+        }
+        val screenWidth = context.resources.displayMetrics.widthPixels
+        val horizontalPadding = dp(context, 32)
+        val cellWidth = ((screenWidth - horizontalPadding) / 3).coerceAtLeast(dp(context, 84))
+
+        handlers.forEach { resolveInfo ->
+            val appName = resolveInfo.loadLabel(pm)?.toString()
+                ?.takeIf { it.isNotBlank() } ?: resolveInfo.activityInfo.packageName
+            val tile = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(context, 5), dp(context, 12), dp(context, 5), dp(context, 12))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(247, 250, 253))
+                    cornerRadius = dp(context, 14).toFloat()
+                    setStroke(dp(context, 1), Color.rgb(230, 237, 245))
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    try {
+                        val launchIntent = Intent(baseIntent).apply {
+                            component = android.content.ComponentName(
+                                resolveInfo.activityInfo.packageName,
+                                resolveInfo.activityInfo.name
+                            )
+                        }
+                        context.startActivity(launchIntent)
+                        // Keep the staged file available to the selected viewer.
+                    } catch (e: Exception) {
+                        android.widget.Toast.makeText(
+                            context, "Could not open with $appName: ${e.message ?: "unknown error"}",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    dialogHolder?.dismiss()
+                }
+            }
+            val icon = ImageView(context).apply {
+                setImageDrawable(resolveInfo.loadIcon(pm))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+            tile.addView(icon, LinearLayout.LayoutParams(dp(context, 46), dp(context, 46)))
+            val label = TextView(context).apply {
+                text = appName
+                textSize = 11f
+                setTextColor(Color.rgb(39, 52, 68))
+                gravity = Gravity.CENTER
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, dp(context, 7), 0, 0)
+            }
+            tile.addView(label, LinearLayout.LayoutParams(-1, -2))
+            grid.addView(tile, GridLayout.LayoutParams().apply {
+                width = cellWidth
+                height = dp(context, 106)
+                setMargins(dp(context, 3), dp(context, 3), dp(context, 3), dp(context, 3))
+            })
+        }
+        scroll.addView(grid)
+        outer.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val dialog = AlertDialog.Builder(context)
+            .setView(outer)
+            .setNegativeButton("Cancel") { _, _ -> stagedFile.delete() }
+            .create()
+        dialogHolder = dialog
+        dialog.setOnDismissListener {
+            // The selected app receives its own read grant; retain the cache copy for that app.
+        }
+        dialog.show()
+        dialog.window?.setLayout(
+            (screenWidth * 0.94f).toInt(),
+            (context.resources.displayMetrics.heightPixels * 0.72f).toInt()
+        )
+    }
+
+    @Volatile private var dialogHolder: AlertDialog? = null
 }
