@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import net.lingala.zip4j.ZipFile
 import org.apache.commons.compress.archivers.ArchiveEntry
+import org.apache.commons.compress.archivers.ArchiveInputStream
 import org.apache.commons.compress.archivers.ArchiveStreamFactory
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.compressors.CompressorStreamFactory
@@ -36,21 +37,22 @@ class UniversalArchive(private val resolver: ContentResolver, private val cacheD
         resolver.openInputStream(uri)?.use { input->FileOutputStream(staged).use { input.copyTo(it) } } ?: throw IOException("Cannot read archive")
         try {
             when(format) {
-                Format.ZIP->ZipFile(staged).extractAll(root.absolutePath)
-                Format.SEVEN_Z->SevenZFile.builder().setFile(staged).get().use { z ->
+                Format.ZIP -> { ZipFile(staged).extractAll(root.absolutePath); Unit }
+                Format.SEVEN_Z -> { SevenZFile.builder().setFile(staged).get().use { z ->
                     while(true) { val e=z.nextEntry?:break; val t=target(root,e.name)?:continue
                         if(e.isDirectory)t.mkdirs() else { t.parentFile?.mkdirs(); FileOutputStream(t).use { out -> val buf=ByteArray(65536); while(true){val k=z.read(buf);if(k<0)break;out.write(buf,0,k)} } }
                     }
-                }
-                Format.RAR->extractRar(staged,root)
-                Format.TAR,Format.AR,Format.CPIO->BufferedInputStream(FileInputStream(staged)).use { ins ->
-                    ArchiveStreamFactory().createArchiveInputStream<ArchiveEntry>(ins).use { ar ->
-                        while(true) { val e=ar.nextEntry?:break; val t=target(root,e.name)?:continue
-                            if(e.isDirectory)t.mkdirs() else { t.parentFile?.mkdirs(); FileOutputStream(t).use { ar.copyTo(it) } }
+                }; Unit }
+                Format.RAR -> { extractRar(staged,root); Unit }
+                Format.TAR,Format.AR,Format.CPIO -> { BufferedInputStream(FileInputStream(staged)).use { ins ->
+                    val ar: ArchiveInputStream<out ArchiveEntry> = ArchiveStreamFactory().createArchiveInputStream(ins)
+                    ar.use { archive ->
+                        while(true) { val e=archive.nextEntry?:break; val t=target(root,e.name)?:continue
+                            if(e.isDirectory)t.mkdirs() else { t.parentFile?.mkdirs(); FileOutputStream(t).use { archive.copyTo(it) } }
                         }
                     }
-                }
-                else->BufferedInputStream(FileInputStream(staged)).use { ins ->
+                } }; Unit }
+                else -> { BufferedInputStream(FileInputStream(staged)).use { ins ->
                     val kind=when(format){Format.GZIP->CompressorStreamFactory.GZIP;Format.BZIP2->CompressorStreamFactory.BZIP2;Format.XZ->CompressorStreamFactory.XZ;else->CompressorStreamFactory.ZSTANDARD}
                     val unpacked=File(root,".marchix-decompressed")
                     CompressorStreamFactory().createCompressorInputStream(kind,ins).use { stream ->
@@ -62,9 +64,9 @@ class UniversalArchive(private val resolver: ContentResolver, private val cacheD
                     } else {
                         val base=(uri.lastPathSegment?: "decompressed.bin").substringAfterLast('/').substringBeforeLast('.',"decompressed")
                         val output=File(root,base.ifBlank{"decompressed.bin"})
-                        if(!unpacked.renameTo(output)) unpacked.copyTo(output,overwrite=true).also { unpacked.delete() }
+                        if(!unpacked.renameTo(output)) { unpacked.copyTo(output,overwrite=true); unpacked.delete() }
                     }
-                }
+                }; Unit }
             }
         } catch(e:Exception) { root.deleteRecursively(); throw IOException("Cannot extract ${format.name}: ${e.message}",e) }
         finally { staged.delete() }
@@ -87,12 +89,13 @@ class UniversalArchive(private val resolver: ContentResolver, private val cacheD
     }
     private fun extractTarFile(file:File,root:File) {
         BufferedInputStream(FileInputStream(file)).use { input ->
-            ArchiveStreamFactory().createArchiveInputStream<ArchiveEntry>(input).use { ar ->
+            val ar: ArchiveInputStream<out ArchiveEntry> = ArchiveStreamFactory().createArchiveInputStream(input)
+            ar.use { archive ->
                 while(true) {
-                    val entry=ar.nextEntry?:break
+                    val entry=archive.nextEntry?:break
                     val target=target(root,entry.name)?:continue
                     if(entry.isDirectory)target.mkdirs()
-                    else { target.parentFile?.mkdirs(); FileOutputStream(target).use { ar.copyTo(it) } }
+                    else { target.parentFile?.mkdirs(); FileOutputStream(target).use { archive.copyTo(it) } }
                 }
             }
         }
