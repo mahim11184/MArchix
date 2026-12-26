@@ -1557,62 +1557,10 @@ class MainActivity : ComponentActivity() {
     }
     private fun openWithExternalApp(file: DocumentFile) {
         try {
-            // Stage SAF and shared-storage files in the app cache so external apps,
-            // especially Android's package installer, can read them consistently.
-            val ext = extension(file)
-            val mime = file.type?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
-                ?: mimeForExtension(ext).takeIf { it != "*/*" }
-                ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
-                ?: java.net.URLConnection.guessContentTypeFromName(file.name ?: "")
-                ?: "application/octet-stream"
-            val staged = File.createTempFile("marchix_open_", if (ext.isBlank()) ".bin" else ".$ext", cacheDir)
-            openInput(file)?.use { input ->
-                FileOutputStream(staged, false).use { output ->
-                    if (input == null) throw Exception("Cannot read file")
-                    input.copyTo(output)
-                }
-            } ?: throw Exception("Cannot read file")
-            val contentUri = androidx.core.content.FileProvider.getUriForFile(
-                this, "$packageName.fileprovider", staged
-            )
-            val viewIntent = Intent(if (ext == "apk") Intent.ACTION_INSTALL_PACKAGE else Intent.ACTION_VIEW).apply {
-                setDataAndType(contentUri, mime)
-                clipData = android.content.ClipData.newUri(contentResolver, file.name ?: "MArchix file", contentUri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(Intent.createChooser(viewIntent, "Open with").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            FileOpenSupport.open(this, file.uri, file.name ?: "file")
         } catch (e: Exception) {
-            toast(if (extension(file) == "apk")
-                "Cannot start APK installer: ${e.message}"
-            else "No compatible app found: ${e.message}")
+            toast(e.message ?: "Could not open this file")
         }
-    }
-
-    private fun mimeForExtension(ext: String): String {
-        val known = mapOf(
-            "pdf" to "application/pdf", "apk" to "application/vnd.android.package-archive",
-            "txt" to "text/plain", "md" to "text/markdown", "log" to "text/plain",
-            "csv" to "text/csv", "json" to "application/json", "xml" to "application/xml",
-            "html" to "text/html", "htm" to "text/html", "css" to "text/css", "js" to "text/javascript",
-            "jpg" to "image/jpeg", "jpeg" to "image/jpeg", "png" to "image/png", "gif" to "image/gif",
-            "webp" to "image/webp", "bmp" to "image/bmp", "svg" to "image/svg+xml",
-            "mp3" to "audio/mpeg", "m4a" to "audio/mp4", "wav" to "audio/wav", "ogg" to "audio/ogg",
-            "flac" to "audio/flac", "mp4" to "video/mp4", "mkv" to "video/x-matroska",
-            "webm" to "video/webm", "avi" to "video/x-msvideo", "mov" to "video/quicktime",
-            "doc" to "application/msword", "docx" to "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "xls" to "application/vnd.ms-excel", "xlsx" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "ppt" to "application/vnd.ms-powerpoint", "pptx" to "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            "odt" to "application/vnd.oasis.opendocument.text", "ods" to "application/vnd.oasis.opendocument.spreadsheet",
-            "odp" to "application/vnd.oasis.opendocument.presentation", "rtf" to "application/rtf",
-            "zip" to "application/zip", "7z" to "application/x-7z-compressed", "rar" to "application/vnd.rar",
-            "tar" to "application/x-tar", "gz" to "application/gzip", "bz2" to "application/x-bzip2",
-            "xz" to "application/x-xz", "apkx" to "application/octet-stream",
-            "epub" to "application/epub+zip", "ics" to "text/calendar", "vcf" to "text/vcard"
-        )
-        return known[ext.lowercase(Locale.ROOT)]
-            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.lowercase(Locale.ROOT))
-            ?: java.net.URLConnection.guessContentTypeFromName("file.$ext")
-            ?: "*/*"
     }
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
