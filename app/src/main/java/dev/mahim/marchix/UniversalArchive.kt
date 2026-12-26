@@ -188,7 +188,7 @@ class UniversalArchive(private val resolver: ContentResolver, private val cacheD
     }
 
     private fun safeTarget(root: File, entryName: String): File? {
-        val cleanName = entryName.replace('\\', '/').trimStart('/')
+        val cleanName = entryName.replace(92.toChar(), '/').trimStart('/')
         if (cleanName.isBlank() || cleanName.split('/').any { it == ".." || it.contains(':') }) return null
         val canonicalRoot = root.canonicalFile
         val target = File(canonicalRoot, cleanName).canonicalFile
