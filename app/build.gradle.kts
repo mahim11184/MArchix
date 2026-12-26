@@ -32,6 +32,7 @@ dependencies {
  implementation("androidx.core:core:1.15.0")
  implementation("net.lingala.zip4j:zip4j:2.11.5")
  implementation("org.apache.commons:commons-compress:1.27.1")
+ implementation("org.brotli:dec:0.1.2")
  implementation("org.tukaani:xz:1.10")
  implementation("com.github.junrar:junrar:7.6.1")
  implementation("com.github.luben:zstd-jni:1.5.6-9")
