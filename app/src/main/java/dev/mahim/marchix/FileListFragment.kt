@@ -215,11 +215,11 @@ class FileListFragment : Fragment() {
             }
             try {
                 startActivity(Intent.createChooser(viewIntent, "Open with"))
-            } catch (_: android.content.ActivityNotFoundException) {
+            } catch (notFound: android.content.ActivityNotFoundException) {
                 if (mime != "*/*") {
                     viewIntent.setDataAndType(contentUri, "*/*")
                     startActivity(Intent.createChooser(viewIntent, "Open with"))
-                } else throw
+                } else throw notFound
             }
         } catch (e: Exception) {
             Toast.makeText(context, "Cannot open ${node.name}: ${e.message ?: "no compatible app installed"}", Toast.LENGTH_LONG).show()
